@@ -161,7 +161,9 @@ function turapan(scene, elemen, pusat) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.computeVertexNormals();
-  letak(scene, geo, new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide }), 0, 0, 0).castShadow = false;
+  const batu = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide });
+  letak(scene, geo, batu, 0, 0, 0).castShadow = false;
+  return batu;
 }
 
 export function binaDutchSquare(scene, elemen) {
@@ -222,7 +224,7 @@ export function binaDutchSquare(scene, elemen) {
     return g;
   }
 
-  turapan(scene, elemen, pusat);
+  const batu = turapan(scene, elemen, pusat);
   if (gelung) taman(scene, pusat, Math.max(3, pusat.r - 3.5));
 
   const s = cari(/stadthuys/i);
@@ -292,6 +294,20 @@ export function binaDutchSquare(scene, elemen) {
     gr.position.set(c.x + nz * tengah + nx * (hadapan + 0.4), 0, c.z - nx * tengah + nz * (hadapan + 0.4));
     gr.rotation.y = sudut;
     bina(Math.max(...u) - Math.min(...u), hadapan - Math.min(...v));
+    const separuh = THREE.MathUtils.clamp(Math.max(...u) - Math.min(...u), 9, 18) / 2;
+    for (const b of bangunan) {
+      if (b === s || b === m) continue;
+      const titik = b.t.flatMap((p, i) => {
+        const q = b.t[(i + 1) % b.t.length];
+        return [p, { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 }];
+      });
+      titik.push(b);
+      if (titik.some(p => {
+        const dx = p.x - gr.position.x, dz = p.z - gr.position.z;
+        const a = dx * nz - dz * nx, d = dx * nx + dz * nz;
+        return Math.abs(a) < separuh - 0.5 && d < -0.5 && d > Math.min(...v) - hadapan + 0.5;
+      })) b.e.diganti = true;
+    }
   } else {
     gr.position.set(lama.x + ux * 14, 0, lama.z + uz * 14);
     gr.rotation.y = Math.atan2(-ux, -uz);
@@ -301,9 +317,10 @@ export function binaDutchSquare(scene, elemen) {
 
   { // air pancut di tapak lama gereja
     const { x, z } = lama;
-    letak(scene, silinder(3, 3.2, 0.7, 32), 0x8a8078, x, 0.35, z);
-    letak(scene, silinder(2.7, 2.7, 0.1, 32), 0x4aa3c4, x, 0.75, z);
-    letak(scene, silinder(0.3, 0.5, 2.6), 0x8a8078, x, 1.6, z);
+    letak(scene, silinder(4.6, 4.9, 0.7, 48), 0x8a8078, x, 0.35, z);
+    letak(scene, silinder(4.2, 4.2, 0.1, 48), 0x4aa3c4, x, 0.75, z);
+    letak(scene, silinder(0.45, 0.75, 3.4), 0x8a8078, x, 2, z);
+    letak(scene, silinder(1.6, 0.4, 0.45, 32), 0x8a8078, x, 3, z);
   }
 
   // tembok dan pokok: di sebelah Stadthuys, tepi bulatan
@@ -330,4 +347,26 @@ export function binaDutchSquare(scene, elemen) {
   });
   letak(g, new THREE.PlaneGeometry(4, 2.5), new THREE.MeshStandardMaterial({ map: bendera }), -8.8, 4.4, 0.5);
   for (const x of [-9, 0, 9]) pokok(g, x, -5);
+
+  // lantai batu merah merangkumi gereja, air pancut, menara, bulatan dan Stadthuys
+  const sudutMedan = [[pusat.r + 5, 0], [-pusat.r - 5, 0], [0, pusat.r + 5], [0, -pusat.r - 5]].map(([x, z]) => ({ x: pusat.x + x, z: pusat.z + z }));
+  for (const x of [-11, 11]) {
+    const hujung = new THREE.Vector3(x, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), gr.rotation.y).add(gr.position);
+    sudutMedan.push({ x: hujung.x, z: hujung.z });
+  }
+  for (const p of [lama, menaraDi, w, depan?.position].filter(Boolean))
+    for (const [x, z] of [[7, 0], [-7, 0], [0, 7], [0, -7]]) sudutMedan.push({ x: p.x + x, z: p.z + z });
+  sudutMedan.sort((a, b) => a.x - b.x || a.z - b.z);
+  const silang = (o, a, b) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+  const separa = senarai => senarai.reduce((h, p) => {
+    while (h.length > 1 && silang(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+    h.push(p);
+    return h;
+  }, []).slice(0, -1);
+  const hul = [...separa(sudutMedan), ...separa([...sudutMedan].reverse())];
+  const bentuk = new THREE.Shape(hul.map(p => new THREE.Vector2(p.x, -p.z)));
+  const lantai = new THREE.ShapeGeometry(bentuk).rotateX(-Math.PI / 2);
+  const posisi = lantai.attributes.position, uv = lantai.attributes.uv;
+  for (let i = 0; i < posisi.count; i++) uv.setXY(i, posisi.getX(i) / 3, posisi.getZ(i) / 3);
+  letak(scene, lantai, batu, 0, 0, 0).castShadow = false;
 }
