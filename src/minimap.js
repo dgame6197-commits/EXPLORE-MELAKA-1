@@ -47,9 +47,9 @@ export function buatMinimap(scene, elemen) {
   document.body.appendChild(padam);
   let besar = false, pilihan = null, kunci = '', seterusnya = null, masa = 0, pemain = { x: 0, z: 0 };
   const gaya = () => {
-    c.style.cssText = 'position:fixed;left:50%;border:3px solid #7a2e22;background:#dfe8d0;touch-action:none;' + (besar
-      ? 'top:50%;transform:translate(-50%,-50%);width:min(90vw,80vh);border-radius:12px;z-index:6'
-      : 'top:8px;transform:translateX(-50%);width:min(150px,28vh);border-radius:50%;z-index:4');
+    c.style.cssText = 'position:fixed;border:3px solid #7a2e22;background:#dfe8d0;touch-action:none;' + (besar
+      ? 'left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,80vh);border-radius:12px;z-index:6'
+      : 'left:12px;top:58px;width:min(150px,28vh);border-radius:50%;z-index:4');
     padam.style.display = besar ? 'block' : 'none';
   };
   gaya();
@@ -65,15 +65,9 @@ export function buatMinimap(scene, elemen) {
   });
   padam.onclick = () => { pilihan = null; besar = false; gaya(); masa = 0; };
 
-  const laluan = new THREE.Group();
-  scene.add(laluan);
-  const biru = new THREE.MeshBasicMaterial({ color: 0x1677ff });
-  const kotak = new THREE.BoxGeometry(1, 0.1, 1);
-
   return function kemaskini(dt, p, camera, misi, tunjuk) {
     pemain = p;
     c.style.display = tunjuk ? 'block' : 'none';
-    laluan.visible = tunjuk;
     if (!tunjuk) { besar = false; gaya(); c.style.display = 'none'; return; }
     masa -= dt;
     if (masa > 0) return;
@@ -88,16 +82,6 @@ export function buatMinimap(scene, elemen) {
       for (let n = dekat(p); n; n = seterusnya.get(n)) titik.push(n);
       titik.push(tujuan);
     }
-    laluan.clear();
-    for (let i = 1; i < titik.length; i++) {
-      const a = titik[i - 1], b = titik[i], d = Math.hypot(b.x - a.x, b.z - a.z);
-      const m = new THREE.Mesh(kotak, biru);
-      m.position.set((a.x + b.x) / 2, 0.6, (a.z + b.z) / 2);
-      m.scale.set(0.8, 1, d);
-      m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
-      laluan.add(m);
-    }
-
     const g = c.getContext('2d'), v = pandangan(), s = 300 / v.r;
     const X = q => 300 + (q.x - v.x) * s, Y = q => 300 + (q.z - v.z) * s;
     const lukis = (t, warna, tebal) => {
