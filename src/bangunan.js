@@ -43,6 +43,7 @@ function binaRumah(scene, elemen) {
     if (t.length < 3) return;
     const xs = t.map(p => p.x), zs = t.map(p => p.z);
     kotak.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]);
+    if (e.diganti) return; // dibina oleh dutchsquare.js; pokok tetap mengelak tapak ini
     const merah = /stadthuys|christ church/i.test(tag.name || '');
     const tingkat = parseInt(tag['building:levels']) || 2 + Math.floor(rawak(n) * 2);
     const h = tingkat * 3.2;
