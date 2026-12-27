@@ -38,7 +38,7 @@ function binaRumah(scene, elemen) {
   const tambah = (o, v, warna) => { o.p.push(...v); o.c.push(warna.r, warna.g, warna.b); };
   elemen.forEach((e, n) => {
     const tag = e.tags || {};
-    if (!tag.building || !e.geometry || e.nodes[0] !== e.nodes.at(-1)) return;
+    if (!tag.building || !e.geometry || e.nodes[0] !== e.nodes[e.nodes.length - 1]) return;
     const t = e.geometry.map(keMeter).slice(0, -1);
     if (t.length < 3) return;
     const xs = t.map(p => p.x), zs = t.map(p => p.z);
