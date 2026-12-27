@@ -78,13 +78,16 @@ function menara(g, l) {
   }
 }
 
-function stadthuys(g, lebar) {
+function tingkap(g, lebar) {
   const n = Math.floor(lebar / 3);
-  for (let i = 0; i < n; i++) for (const y of [2.2, 5.4]) {
+  for (let i = 0; i < n; i++) for (const y of [2.2, 5.6]) {
     const x = (i - (n - 1) / 2) * 3;
-    letak(g, kotak(1.5, 2.1, 0.15), PUTIH, x, y, 0.1);
-    for (let k = -3; k <= 3; k++) letak(g, kotak(1.3, 0.05, 0.05), 0x9c968c, x, y + k * 0.27, 0.2);
+    letak(g, kotak(1.5, 2.1, 0.15), PUTIH, x, y, 0.08);
+    for (let k = -3; k <= 3; k++) letak(g, kotak(1.3, 0.05, 0.05), 0x9c968c, x, y + k * 0.27, 0.18);
   }
+}
+
+function stadthuys(g, lebar) {
   // anjung masuk
   letak(g, new THREE.ConeGeometry(3.6, 1.4, 4).rotateY(Math.PI / 4), ATAP, 0, 4.6, 2);
   for (const x of [-2.2, 2.2]) letak(g, silinder(0.25, 0.25, 3.9), MERAH, x, 1.95, 3.8);
@@ -162,9 +165,9 @@ function turapan(scene, elemen, pusat) {
 }
 
 export function binaDutchSquare(scene, elemen) {
-  const bangunan = elemen.filter(e => e.tags?.building && e.geometry).map(e => {
+  const bangunan = elemen.map((e, i) => [e, i]).filter(([e]) => e.tags?.building && e.geometry).map(([e, i]) => {
     const t = e.geometry.map(keMeter).slice(0, -1), xs = t.map(p => p.x), zs = t.map(p => p.z);
-    return { t, nama: e.tags.name || '', x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2,
+    return { e, kuning: i % 6 === 1, t, nama: e.tags.name || '', x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2,
       saiz: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) };
   });
   const jarak = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -223,6 +226,28 @@ export function binaDutchSquare(scene, elemen) {
   if (gelung) taman(scene, pusat, Math.max(3, pusat.r - 3.5));
 
   const s = cari(/stadthuys/i);
+  if (s) {
+    s.e.diganti = true;
+    const bentuk = new THREE.Shape(s.t.map(p => new THREE.Vector2(p.x, -p.z)));
+    const badan = new THREE.ExtrudeGeometry(bentuk, { depth: 8.5, bevelEnabled: false }).rotateX(-Math.PI / 2);
+    letak(scene, badan, [bahan(ATAP), bahan(MERAH)], 0, 0, 0);
+    const didalam = (x, z) => s.t.reduce((d, p, i) => {
+      const q = s.t[(i + 1) % s.t.length];
+      return (p.z > z) !== (q.z > z) && x < (q.x - p.x) * (z - p.z) / (q.z - p.z) + p.x ? !d : d;
+    }, false);
+    s.t.forEach((p, i) => {
+      const q = s.t[(i + 1) % s.t.length], l = jarak(p, q);
+      if (l < 3.5) return;
+      const x = (p.x + q.x) / 2, z = (p.z + q.z) / 2;
+      let nx = -(q.z - p.z) / l, nz = (q.x - p.x) / l;
+      if (didalam(x + nx * 0.3, z + nz * 0.3)) { nx = -nx; nz = -nz; }
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = Math.atan2(nx, nz);
+      scene.add(g);
+      tingkap(g, l);
+    });
+  }
   const depan = s && diDinding(s, (g, l) => {
     stadthuys(g, Math.max(l, 14));
     [0xc8386a, 0x2a7ab8, 0xe0b020].forEach((w, i) => beca(g, 5 + i * 2, 5, w));
@@ -239,23 +264,45 @@ export function binaDutchSquare(scene, elemen) {
   // Christ Church: guna nama jika ada, jika tiada letak di belakang menara jam
   const jd = jarak(menaraDi, pusat) || 1;
   const sasaran = { x: menaraDi.x + (menaraDi.x - pusat.x) / jd * 22, z: menaraDi.z + (menaraDi.z - pusat.z) / jd * 22 };
-  const c = cari(/christ church/i) ||
-    bangunan.filter(b => b !== s && b !== m && jarak(b, sasaran) < 18).sort((a, b) => jarak(a, sasaran) - jarak(b, sasaran))[0];
-  const tg = c || { ...sasaran, t: [], saiz: 0 };
-  const jg = jarak(pusat, tg) || 1, nx = (pusat.x - tg.x) / jg, nz = (pusat.z - tg.z) / jg;
-  const jauh = Math.max(6, ...tg.t.map(p => (p.x - tg.x) * nx + (p.z - tg.z) * nz));
+  const lama = sasaran;
+  const ux = (lama.x - pusat.x) / (jarak(lama, pusat) || 1), uz = (lama.z - pusat.z) / (jarak(lama, pusat) || 1);
+  // bangunan di belakang tapak lama; utamakan yang berdinding kuning
+  const belakang = bangunan.filter(b => b !== s && b !== m && b.saiz > 6 &&
+    (b.x - lama.x) * ux + (b.z - lama.z) * uz > 3 && jarak(b, lama) < 45)
+    .sort((a, b) => jarak(a, lama) - (a.kuning ? 15 : 0) - (jarak(b, lama) - (b.kuning ? 15 : 0)));
+  const c = cari(/christ church/i) || belakang[0];
   const gr = new THREE.Group();
-  gr.position.set(tg.x + nx * (jauh + 0.6), 0, tg.z + nz * (jauh + 0.6));
-  gr.rotation.y = Math.atan2(nx, nz);
+  const bina = (lebar, dalam) => {
+    const l = THREE.MathUtils.clamp(lebar, 9, 18);
+    const muka = new THREE.Group();
+    gr.add(muka);
+    gereja(muka, l);
+    const k = l / 14;
+    letak(gr, kotak(l - 0.3, 9 * k, dalam), GEREJA, 0, 4.5 * k, -dalam / 2 - 0.3);
+    letak(gr, silinder(4.9, 4.9, dalam, 3).rotateX(-Math.PI / 2), ATAP, 0, 9 * k + 1, -dalam / 2 - 0.3).scale.set(1.6 * k, 0.6, 1);
+  };
+  if (c && diDinding(c, () => {})) {
+    c.e.diganti = true;
+    // ukur tapak mengikut arah muka gereja
+    const a = scene.children[scene.children.length - 1], sudut = a.rotation.y;
+    scene.remove(a);
+    const nx = Math.sin(sudut), nz = Math.cos(sudut);
+    const u = c.t.map(p => (p.x - c.x) * nz - (p.z - c.z) * nx), v = c.t.map(p => (p.x - c.x) * nx + (p.z - c.z) * nz);
+    const tengah = (Math.max(...u) + Math.min(...u)) / 2, hadapan = Math.max(...v);
+    gr.position.set(c.x + nz * tengah + nx * (hadapan + 0.4), 0, c.z - nx * tengah + nz * (hadapan + 0.4));
+    gr.rotation.y = sudut;
+    bina(Math.max(...u) - Math.min(...u), hadapan - Math.min(...v));
+  } else {
+    gr.position.set(lama.x + ux * 14, 0, lama.z + uz * 14);
+    gr.rotation.y = Math.atan2(-ux, -uz);
+    bina(14, 10);
+  }
   scene.add(gr);
-  gereja(gr, 14);
-  letak(gr, kotak(13.6, 9, 10), GEREJA, 0, 4.5, -5.4);
-  letak(gr, silinder(4.9, 4.9, 10, 3).rotateX(-Math.PI / 2), ATAP, 0, 10, -5.4).scale.set(1.6, 0.6, 1);
 
-  { // air pancut di antara menara dan gereja
-    const x = (menaraDi.x + gr.position.x) / 2, z = (menaraDi.z + gr.position.z) / 2;
-    letak(scene, silinder(2.4, 2.6, 0.7, 32), 0x8a8078, x, 0.35, z);
-    letak(scene, silinder(2.1, 2.1, 0.1, 32), 0x4aa3c4, x, 0.75, z);
+  { // air pancut di tapak lama gereja
+    const { x, z } = lama;
+    letak(scene, silinder(3, 3.2, 0.7, 32), 0x8a8078, x, 0.35, z);
+    letak(scene, silinder(2.7, 2.7, 0.1, 32), 0x4aa3c4, x, 0.75, z);
     letak(scene, silinder(0.3, 0.5, 2.6), 0x8a8078, x, 1.6, z);
   }
 
