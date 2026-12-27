@@ -2,12 +2,13 @@
 <html lang="ms">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Explore Melaka</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;background:#a9d4f0}
 canvas{display:block;touch-action:none}
 .box{position:fixed;background:#7a2e22;color:#fff;padding:8px 14px;border-radius:4px}
+button{user-select:none;-webkit-user-select:none}
 #jalan{top:12px;left:12px;font-weight:600}
 #kredit{bottom:6px;right:6px;font-size:11px;padding:3px 8px}
 #kredit a{color:#fff}
@@ -20,6 +21,17 @@ canvas{display:block;touch-action:none}
 <body>
 <div id="jalan" class="box">Memuatkan peta Melaka…</div>
 <div id="kredit" class="box">Data peta © <a href="https://www.openstreetmap.org/copyright">penyumbang OpenStreetMap</a></div>
+<script>
+window.muat = (p, t) => { const b = document.getElementById('bar'); if (b) { b.value = p; document.getElementById('status').textContent = t; } };
+window.gagal = t => {
+  const s = document.getElementById('status'), m = document.getElementById('mula');
+  if (!s) return;
+  s.textContent = 'Gagal dimuatkan: ' + t;
+  m.disabled = false; m.textContent = 'CUBA LAGI'; m.onclick = () => location.reload();
+};
+addEventListener('error', e => window.gagal(e.message || 'fail game tidak dapat dimuat'), true);
+addEventListener('unhandledrejection', e => window.gagal(String(e.reason)));
+</script>
 <div id="poster">
 <svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <circle cx="200" cy="130" r="55" fill="#ffd36b"/>
@@ -35,6 +47,8 @@ canvas{display:block;touch-action:none}
 <path d="M185 208h70l-12 14h-46Z" fill="#f7e9cf"/>
 </svg>
 <h1>EXPLORE MELAKA</h1>
+<progress id="bar" max="100" value="10" style="position:relative;width:min(280px,70vw)"></progress>
+<p id="status" style="position:relative;margin:6px 12px;color:#fff;font-weight:600;text-align:center">Memuatkan game…</p>
 <button id="mula" disabled>Memuatkan…</button>
 </div>
 <script>
