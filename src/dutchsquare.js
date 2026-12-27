@@ -170,11 +170,32 @@ export function binaDutchSquare(scene, elemen) {
   const jarak = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const cari = corak => bangunan.find(b => corak.test(b.nama));
 
-  const gelung = elemen.filter(e => e.tags?.junction === 'roundabout' && e.geometry).map(e => {
+  const jalan = [];
+  for (const e of elemen) {
+    if (!e.tags?.highway || !e.geometry || /foot|path|steps|pedestrian|service/.test(e.tags.highway)) continue;
     const t = e.geometry.map(keMeter);
-    const p = { x: t.reduce((s, q) => s + q.x, 0) / t.length, z: t.reduce((s, q) => s + q.z, 0) / t.length };
-    return { ...p, r: t.reduce((s, q) => s + jarak(p, q), 0) / t.length };
-  }).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+    for (let i = 1; i < t.length; i++) {
+      const n = Math.ceil(jarak(t[i - 1], t[i]));
+      for (let k = 0; k < n; k++) {
+        const q = { x: t[i - 1].x + (t[i].x - t[i - 1].x) * k / n, z: t[i - 1].z + (t[i].z - t[i - 1].z) * k / n };
+        if (Math.hypot(q.x, q.z) < 130) jalan.push(q);
+      }
+    }
+  }
+  let gelung = null;
+  for (let x = -80; x <= 80; x += 1.5) for (let z = -80; z <= 80; z += 1.5) {
+    let min = 99;
+    for (const q of jalan) min = Math.min(min, Math.hypot(q.x - x, q.z - z));
+    if (min < 5 || min > 18) continue;
+    const sektor = new Set();
+    let bil = 0;
+    for (const q of jalan) if (Math.hypot(q.x - x, q.z - z) < min + 1.5) {
+      bil++;
+      sektor.add(Math.floor((Math.atan2(q.z - z, q.x - x) + Math.PI) / 0.7854) % 8);
+    }
+    const skor = bil / min - Math.hypot(x, z) / 100; // penuh dan dekat Stadthuys
+    if (sektor.size === 8 && (!gelung || skor > gelung.skor)) gelung = { x, z, r: min, skor };
+  }
   const pusat = gelung || { x: 0, z: 0, r: 9 };
 
   // pasang model di dinding bangunan yang menghadap bulatan
@@ -199,43 +220,56 @@ export function binaDutchSquare(scene, elemen) {
   }
 
   turapan(scene, elemen, pusat);
-  if (gelung) taman(scene, pusat, Math.max(3, pusat.r - 4.5));
-
-  const c = cari(/christ church/i);
-  if (c) diDinding(c, (g, l) => gereja(g, Math.min(l, 14)));
+  if (gelung) taman(scene, pusat, Math.max(3, pusat.r - 3.5));
 
   const s = cari(/stadthuys/i);
-  if (s) {
-    const g = diDinding(s, (g, l) => {
-      stadthuys(g, Math.max(l, 14));
-      [0xc8386a, 0x2a7ab8, 0xe0b020].forEach((w, i) => beca(g, 5 + i * 2, 5, w));
-    });
-    // menara telekom di belakang
-    if (g) letak(scene, silinder(0.5, 3, 40, 4).clone(), new THREE.MeshBasicMaterial({ color: 0x9aa0a6, wireframe: true }), s.x + 18, 20, s.z + 8);
-  }
+  const depan = s && diDinding(s, (g, l) => {
+    stadthuys(g, Math.max(l, 14));
+    [0xc8386a, 0x2a7ab8, 0xe0b020].forEach((w, i) => beca(g, 5 + i * 2, 5, w));
+  });
 
   const m = cari(/clock|menara jam|tang beng/i) ||
-    bangunan.filter(b => b.saiz < 9 && jarak(b, pusat) < 50).sort((a, b) => jarak(a, pusat) - jarak(b, pusat))[0];
-  if (m) {
-    const g = new THREE.Group();
-    g.position.set(m.x, 0, m.z);
-    scene.add(g);
-    menara(g, Math.min(8, m.saiz + 0.6));
-    if (c) { // air pancut di antara menara dan gereja
-      const x = (m.x + c.x) / 2, z = (m.z + c.z) / 2;
-      letak(scene, silinder(3, 3.2, 0.7, 32), 0x8a8078, x, 0.35, z);
-      letak(scene, silinder(2.7, 2.7, 0.1, 32), 0x4aa3c4, x, 0.75, z);
-      letak(scene, silinder(0.3, 0.5, 2.6), 0x8a8078, x, 1.6, z);
-    }
+    bangunan.filter(b => b !== s && b.saiz < 9 && jarak(b, pusat) < 50).sort((a, b) => jarak(a, pusat) - jarak(b, pusat))[0];
+  const menaraDi = m || { x: pusat.x, z: pusat.z - pusat.r - 10, saiz: 6 };
+  const tm = new THREE.Group();
+  tm.position.set(menaraDi.x, 0, menaraDi.z);
+  scene.add(tm);
+  menara(tm, Math.min(8, menaraDi.saiz + 0.6));
+
+  // Christ Church: guna nama jika ada, jika tiada letak di belakang menara jam
+  const jd = jarak(menaraDi, pusat) || 1;
+  const sasaran = { x: menaraDi.x + (menaraDi.x - pusat.x) / jd * 22, z: menaraDi.z + (menaraDi.z - pusat.z) / jd * 22 };
+  const c = cari(/christ church/i) ||
+    bangunan.filter(b => b !== s && b !== m && jarak(b, sasaran) < 18).sort((a, b) => jarak(a, sasaran) - jarak(b, sasaran))[0];
+  const tg = c || { ...sasaran, t: [], saiz: 0 };
+  const jg = jarak(pusat, tg) || 1, nx = (pusat.x - tg.x) / jg, nz = (pusat.z - tg.z) / jg;
+  const jauh = Math.max(6, ...tg.t.map(p => (p.x - tg.x) * nx + (p.z - tg.z) * nz));
+  const gr = new THREE.Group();
+  gr.position.set(tg.x + nx * (jauh + 0.6), 0, tg.z + nz * (jauh + 0.6));
+  gr.rotation.y = Math.atan2(nx, nz);
+  scene.add(gr);
+  gereja(gr, 14);
+  letak(gr, kotak(13.6, 9, 10), GEREJA, 0, 4.5, -5.4);
+  letak(gr, silinder(4.9, 4.9, 10, 3).rotateX(-Math.PI / 2), ATAP, 0, 10, -5.4).scale.set(1.6, 0.6, 1);
+
+  { // air pancut di antara menara dan gereja
+    const x = (menaraDi.x + gr.position.x) / 2, z = (menaraDi.z + gr.position.z) / 2;
+    letak(scene, silinder(2.4, 2.6, 0.7, 32), 0x8a8078, x, 0.35, z);
+    letak(scene, silinder(2.1, 2.1, 0.1, 32), 0x4aa3c4, x, 0.75, z);
+    letak(scene, silinder(0.3, 0.5, 2.6), 0x8a8078, x, 1.6, z);
   }
 
-  // tembok merah di tenggara bulatan, dijauhkan daripada jalan
-  const jalan = elemen.filter(e => e.tags?.highway && e.geometry).flatMap(e => e.geometry.map(keMeter));
-  let d = pusat.r + 8, w;
-  do { w = { x: pusat.x + 0.6 * d, z: pusat.z + 0.8 * d }; d += 1; } while (d < 45 && jalan.some(p => jarak(p, w) < 6));
+  // tembok dan pokok: di sebelah Stadthuys, tepi bulatan
+  const hadap = depan ? depan.position : sasaran;
+  const sudut = Math.atan2(hadap.z - pusat.z, hadap.x - pusat.x) + 1.1;
+  let w = { x: pusat.x + (pusat.r + 9) * Math.cos(sudut), z: pusat.z + (pusat.r + 9) * Math.sin(sudut) };
+  cari2: for (let d = pusat.r + 8; d < pusat.r + 24; d += 2) for (const beza of [0, 0.3, -0.3, 0.6, -0.6]) {
+    const q = { x: pusat.x + d * Math.cos(sudut + beza), z: pusat.z + d * Math.sin(sudut + beza) };
+    if (jalan.every(p => jarak(p, q) > 5)) { w = q; break cari2; }
+  }
   const g = new THREE.Group();
   g.position.set(w.x, 0, w.z);
-  g.rotation.y = Math.atan2(-0.6, -0.8);
+  g.rotation.y = Math.atan2(pusat.x - w.x, pusat.z - w.z);
   scene.add(g);
   letak(g, kotak(22, 3, 0.8), MERAH, 0, 1.5, 0);
   letak(g, kotak(22, 1, 2), 0x3f7a35, 0, 3.4, -0.8);
