@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { muatPeta } from './map.js';
+import { binaBandar } from './city.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa9d4f0);
+scene.fog = new THREE.Fog(0xa9d4f0, 600, 1800);
+scene.add(new THREE.HemisphereLight(0xdcefff, 0x6b7a4a, 1.4));
+const matahari = new THREE.DirectionalLight(0xfff1d6, 2);
+matahari.position.set(200, 300, 100);
+scene.add(matahari);
+
+const tanah = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x7f9a5a, roughness: 1 }));
+tanah.rotation.x = -Math.PI / 2;
+tanah.position.y = -0.3;
+scene.add(tanah);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 2, 3000);
+camera.position.set(0, 180, 220);
+const controls = new MapControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = 1.4;
+controls.minDistance = 30;
+controls.maxDistance = 900;
+controls.listenToKeyEvents(window); // anak panah pada keyboard
+controls.keyPanSpeed = 30;
+
+const paparan = document.getElementById('jalan');
+let segmen = [];
+
+function jarak(p, [a, b]) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const t = THREE.MathUtils.clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+  return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
+}
+
+setInterval(() => {
+  if (!segmen.length) return;
+  let nama = 'Bandaraya Melaka', min = 30;
+  for (const s of segmen) {
+    const d = jarak(controls.target, s);
+    if (d < min) { min = d; nama = s[2]; }
+  }
+  paparan.textContent = nama;
+}, 300);
+
+muatPeta()
+  .then(elemen => { segmen = binaBandar(scene, elemen); paparan.textContent = 'Bandaraya Melaka'; })
+  .catch(e => { paparan.textContent = `${e.message}. Tunggu seminit, kemudian muat semula halaman.`; });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
