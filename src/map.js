@@ -20,10 +20,16 @@ export async function muatPeta() {
     const simpan = localStorage.getItem(KUNCI);
     if (simpan) return JSON.parse(simpan);
   } catch {}
+  try { // peta yang dihantar bersama game
+    const res = await fetch('/data/melaka.json');
+    if (res.ok) return await res.json();
+  } catch {}
   const q = `[out:json][timeout:25];(way[highway](${BBOX});way[building](${BBOX});way[waterway](${BBOX});way[natural=water](${BBOX}););out geom;`;
   for (const url of SERVERS) {
     try {
-      const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }) });
+      const henti = new AbortController();
+      setTimeout(() => henti.abort(), 30000);
+      const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }), signal: henti.signal });
       if (!res.ok) continue;
       const { elements } = await res.json();
       if (!elements?.length) continue;
