@@ -55,9 +55,9 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
   w.visible = false;
   scene.add(w);
 
-  let aktif = false, lari = false, yaw = 0, pitch = 0.3, masa = 0, seret = null;
+  let vy = 0, tinggi = 0, aktif = false, lari = false, yaw = 0, pitch = 0.3, masa = 0, seret = null;
   const kekunci = new Set(), joy = { x: 0, y: 0, id: null };
-  const mod = butang('Jalan kaki', 'top:12px;right:12px');
+  const mod = butang('Jalan kaki', 'top:12px;right:70px');
   const bLari = butang('Lari', 'right:24px;bottom:48px;display:none');
   const pad = document.createElement('div');
   pad.style.cssText = 'position:fixed;left:24px;bottom:32px;width:120px;height:120px;border-radius:50%;background:#0004;border:2px solid #fff9;display:none;touch-action:none';
@@ -108,7 +108,7 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
 
   const tekan = (...k) => k.some(c => kekunci.has(c)) ? 1 : 0;
 
-  return function kemaskini(dt) {
+  function kemaskini(dt) {
     if (!aktif) return false;
     const mx = joy.x + tekan('KeyD', 'ArrowRight') - tekan('KeyA', 'ArrowLeft');
     const my = joy.y + tekan('KeyW', 'ArrowUp') - tekan('KeyS', 'ArrowDown');
@@ -117,7 +117,11 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
       return true;
     }
     bLari.style.display = 'block';
-    w.position.y = 0;
+    if (kekunci.has('Space') && tinggi === 0) vy = 4.5;
+    vy -= 12 * dt;
+    tinggi = Math.max(0, tinggi + vy * dt);
+    if (tinggi === 0) vy = 0;
+    w.position.y = tinggi;
     const kuat = Math.min(1, Math.hypot(mx, my));
     if (kuat > 0.1) {
       const laju = (lari || tekan('ShiftLeft', 'ShiftRight') ? 8 : 3) * kuat;
@@ -139,7 +143,14 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
     while (jauh < 7 && !halang(kepala.x + arah.x * (jauh + 0.5), kepala.z + arah.z * (jauh + 0.5))) jauh += 0.5;
     camera.position.copy(kepala).addScaledVector(arah, jauh);
     camera.lookAt(kepala);
-    controls.target.copy(w.position);
+    controls.target.copy(w.position).setY(0);
     return true;
-  };
+  }
+  try {
+    const s = JSON.parse(localStorage.getItem('melaka-simpan'));
+    if (s && !halang(s.x, s.z)) w.position.set(s.x, 0, s.z);
+  } catch {}
+  kemaskini.w = w;
+  kemaskini.aktif = () => aktif;
+  return kemaskini;
 }
