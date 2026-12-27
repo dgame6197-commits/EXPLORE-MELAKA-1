@@ -149,7 +149,7 @@ function turapan(scene, elemen, pusat) {
       if (Math.hypot((a.x + b.x) / 2 - pusat.x, (a.z + b.z) / 2 - pusat.z) > 55) continue;
       const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, x = -(b.z - a.z) / d * r, z = (b.x - a.x) / d * r;
       for (const [p, s] of [[a, 1], [b, 1], [a, -1], [a, -1], [b, 1], [b, -1]]) {
-        pos.push(p.x + x * s, 0.53, p.z + z * s);
+        pos.push(p.x + x * s, 0.06, p.z + z * s);
         uv.push((p.x + x * s) / 3, (p.z + z * s) / 3);
       }
     }
@@ -185,7 +185,7 @@ export function binaDutchSquare(scene, elemen) {
   let gelung = null;
   for (let x = -80; x <= 80; x += 1.5) for (let z = -80; z <= 80; z += 1.5) {
     let min = 99;
-    for (const q of jalan) min = Math.min(min, Math.hypot(q.x - x, q.z - z));
+    for (const q of jalan) { min = Math.min(min, Math.hypot(q.x - x, q.z - z)); if (min < 5) break; }
     if (min < 5 || min > 18) continue;
     const sektor = new Set();
     let bil = 0;
