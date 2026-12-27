@@ -166,6 +166,53 @@ function turapan(scene, elemen, pusat) {
   return batu;
 }
 
+// bangunan di kiri gereja: muka Belanda melengkung dan deretan gerbang
+function galeri(g) {
+  letak(g, kotak(18, 8, 10), MERAH, 0, 4, -5.3);
+  letak(g, silinder(5.8, 5.8, 18.4, 3).rotateZ(Math.PI / 2), ATAP, 0, 8.9, -5.3).scale.set(1, 0.35, 1.1);
+  letak(g, kotak(6.4, 11, 0.8), MERAH, 5.8, 5.5, 0);
+  letak(g, new THREE.CylinderGeometry(2.4, 2.4, 0.8, 24, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), MERAH, 5.8, 11, 0);
+  letak(g, kotak(1.6, 1.6, 0.8), MERAH, 5.8, 13.6, 0);
+  lengkung(g, 3, 1.4, PUTIH, 5.8, 0.8, 0.43);
+  lengkung(g, 2.4, 1.3, 0x39505a, 5.8, 0.9, 0.45);
+  papan(g, 'BALAI SENI LUKIS\nMELAKA', 5, 1.4, 5.8, 8.8, 0.43);
+  for (let x = -7.4; x <= 1; x += 2.8) {
+    lengkung(g, 2.3, 2.4, PUTIH, x, 0, -0.27);
+    lengkung(g, 1.9, 2.4, 0x2a1a18, x, 0, -0.25);
+  }
+  for (const x of [-7.4, -4.6, -1.8, 1, 5.8]) {
+    letak(g, kotak(1, 2, 0.1), PUTIH, x, 5.8, x > 3 ? 0.43 : -0.27);
+    letak(g, kotak(1.6, 0.6, 0.5), GEREJA, x, 4.6, x > 3 ? 0.6 : -0.1);
+  }
+}
+
+// taman mini di depan gereja
+function tamanMini(scene, p) {
+  const g = new THREE.Group();
+  g.position.set(p.x, 0, p.z);
+  scene.add(g);
+  // tiang air pancut berukir
+  for (const [a, b, t, y] of [[0.9, 1.1, 1, 1.2], [0.45, 0.6, 2.6, 3], [0.9, 0.5, 0.35, 4.45], [0.2, 0.35, 2, 5.6]])
+    letak(g, silinder(a, b, t, 12), 0x8d8172, 0, y, 0);
+  letak(g, new THREE.SphereGeometry(0.35, 10, 8), 0x8d8172, 0, 6.8, 0);
+  for (let i = 0; i < 4; i++) {
+    const sisi = new THREE.Group();
+    sisi.rotation.y = i * Math.PI / 2;
+    g.add(sisi);
+    for (const x of [-5.2, 5.2]) letak(sisi, kotak(3.6, 0.8, 0.5), 0xd9ccb4, x * 0.75, 0.4, 7); // tembok, ada laluan di tengah
+    for (let x = -5; x <= 5; x += 1) if (Math.abs(x) > 1.5) letak(sisi, new THREE.IcosahedronGeometry(0.45, 1), 0xc92a22, x, 0.5, 6.2);
+    letak(sisi, new THREE.ConeGeometry(0.8, 3.2, 12), 0x2f6329, 5.8, 1.9, 5.8); // pokok kon
+    letak(sisi, silinder(0.07, 0.1, 4, 8), 0x161616, 7.4, 2, 2.5); // lampu jalan
+    letak(sisi, new THREE.SphereGeometry(0.28, 10, 8), 0xfff3c4, 7.4, 4.1, 2.5);
+  }
+  // pokok dipangkas bertingkat
+  for (const x of [-9, 9]) {
+    letak(g, silinder(0.2, 0.35, 4, 8), 0x5c4632, x, 2, 4);
+    for (const [dx, y, r] of [[-1, 2.6, 1.1], [1, 3.4, 1.2], [0, 4.5, 1.3]])
+      letak(g, new THREE.IcosahedronGeometry(r, 2), 0x3f7a35, x + dx, y, 4).scale.y = 0.45;
+  }
+}
+
 export function binaDutchSquare(scene, elemen) {
   const bangunan = elemen.map((e, i) => [e, i]).filter(([e]) => e.tags?.building && e.geometry).map(([e, i]) => {
     const t = e.geometry.map(keMeter).slice(0, -1), xs = t.map(p => p.x), zs = t.map(p => p.z);
@@ -315,13 +362,25 @@ export function binaDutchSquare(scene, elemen) {
   }
   scene.add(gr);
 
-  { // air pancut di tapak lama gereja
-    const { x, z } = lama;
-    letak(scene, silinder(4.6, 4.9, 0.7, 48), 0x8a8078, x, 0.35, z);
-    letak(scene, silinder(4.2, 4.2, 0.1, 48), 0x4aa3c4, x, 0.75, z);
-    letak(scene, silinder(0.45, 0.75, 3.4), 0x8a8078, x, 2, z);
-    letak(scene, silinder(1.6, 0.4, 0.45, 32), 0x8a8078, x, 3, z);
+  const lebarGereja = c ? THREE.MathUtils.clamp(c.saiz, 9, 18) : 14;
+  const gl = new THREE.Group();
+  gl.position.set(-lebarGereja / 2 - 10, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), gr.rotation.y).add(gr.position);
+  gl.rotation.y = gr.rotation.y;
+  scene.add(gl);
+  galeri(gl);
+  // buang bangunan biasa yang bertindih dengan galeri
+  const sn = Math.sin(gr.rotation.y), kos = Math.cos(gr.rotation.y);
+  for (const b of bangunan) {
+    if (b === s || b === m) continue;
+    if ([b, ...b.t].some(p => {
+      const dx = p.x - gl.position.x, dz = p.z - gl.position.z;
+      const u = dx * kos - dz * sn, v = dx * sn + dz * kos;
+      return Math.abs(u) < 8.5 && v < 0 && v > -10;
+    })) b.e.diganti = true;
   }
+  tamanMini(scene, lama);
+  [0xc8386a, 0x2a7ab8, 0xe0b020].forEach((w, i) => beca(gr, -5 + i * 2.6, 6, w));
+  letak(gr, silinder(0.4, 0.4, 1.2), 0x1d5fb0, -8, 0.6, 5);
 
   // tembok dan pokok: di sebelah Stadthuys, tepi bulatan
   const hadap = depan ? depan.position : sasaran;
