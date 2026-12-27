@@ -7,8 +7,10 @@ import { buatPemain } from './player.js';
 import { buatMisi } from './missions.js';
 import { buatMinimap } from './minimap.js';
 import { binaDutchSquare } from './dutchsquare.js';
+import { buatMenu, tetapan, keadaan } from './menu.js';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: tetapan.aa, powerPreference: 'high-performance' });
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -46,7 +48,7 @@ controls.keyPanSpeed = 30;
 
 const paparan = document.getElementById('jalan');
 let segmen = [];
-let pemain, misi, mini;
+let pemain, misi, mini, lukis;
 const jam = new THREE.Clock();
 
 function jarak(p, [a, b]) {
@@ -65,9 +67,10 @@ setInterval(() => {
   paparan.textContent = nama;
 }, 300);
 
+window.muat?.(30, 'Memuat turun peta…');
 muatPeta()
-  .then(elemen => { segmen = binaBandar(scene, elemen); binaBangunan(scene, elemen); binaDutchSquare(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); paparan.textContent = 'Bandaraya Melaka'; })
-  .catch(e => { paparan.textContent = `${e.message}. Tunggu seminit, kemudian muat semula halaman.`; });
+  .then(async elemen => { window.muat?.(70, 'Membina bandar 3D…'); await new Promise(r => setTimeout(r, 50)); segmen = binaBandar(scene, elemen); binaBangunan(scene, elemen); binaDutchSquare(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); lukis = buatMenu({ renderer, scene, camera, matahari, pemain }); paparan.textContent = 'Bandaraya Melaka'; window.muat?.(100, 'Siap'); })
+  .catch(e => { window.gagal?.(e.message); paparan.textContent = `${e.message}. Tunggu seminit, kemudian muat semula halaman.`; });
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -77,6 +80,7 @@ addEventListener('resize', () => {
 
 renderer.setAnimationLoop(() => {
   const dt = Math.min(jam.getDelta(), 0.05);
+  if (keadaan.pause) return lukis();
   const berjalan = pemain?.(dt);
   if (!berjalan) controls.update();
   const sasaran = misi?.(dt, controls.target, camera, berjalan);
@@ -84,5 +88,5 @@ renderer.setAnimationLoop(() => {
   // bayang mengikut kawasan yang sedang dilihat
   matahari.target.position.copy(controls.target);
   matahari.position.copy(controls.target).add(new THREE.Vector3(200, 300, 100));
-  renderer.render(scene, camera);
+  if (lukis) lukis(); else renderer.render(scene, camera);
 });
