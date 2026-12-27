@@ -2,10 +2,13 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { muatPeta } from './map.js';
 import { binaBandar } from './city.js';
+import { binaBangunan } from './bangunan.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -14,11 +17,17 @@ scene.fog = new THREE.Fog(0xa9d4f0, 600, 1800);
 scene.add(new THREE.HemisphereLight(0xdcefff, 0x6b7a4a, 1.4));
 const matahari = new THREE.DirectionalLight(0xfff1d6, 2);
 matahari.position.set(200, 300, 100);
-scene.add(matahari);
+matahari.castShadow = true;
+matahari.shadow.mapSize.set(2048, 2048);
+Object.assign(matahari.shadow.camera, { left: -250, right: 250, top: 250, bottom: -250, far: 1000 });
+matahari.shadow.bias = -0.001;
+matahari.shadow.normalBias = 0.5;
+scene.add(matahari, matahari.target);
 
 const tanah = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x7f9a5a, roughness: 1 }));
 tanah.rotation.x = -Math.PI / 2;
 tanah.position.y = -0.3;
+tanah.receiveShadow = true;
 scene.add(tanah);
 
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 2, 3000);
@@ -51,7 +60,7 @@ setInterval(() => {
 }, 300);
 
 muatPeta()
-  .then(elemen => { segmen = binaBandar(scene, elemen); paparan.textContent = 'Bandaraya Melaka'; })
+  .then(elemen => { segmen = binaBandar(scene, elemen); binaBangunan(scene, elemen); paparan.textContent = 'Bandaraya Melaka'; })
   .catch(e => { paparan.textContent = `${e.message}. Tunggu seminit, kemudian muat semula halaman.`; });
 
 addEventListener('resize', () => {
@@ -62,5 +71,8 @@ addEventListener('resize', () => {
 
 renderer.setAnimationLoop(() => {
   controls.update();
+  // bayang mengikut kawasan yang sedang dilihat
+  matahari.target.position.copy(controls.target);
+  matahari.position.copy(controls.target).add(new THREE.Vector3(200, 300, 100));
   renderer.render(scene, camera);
 });
