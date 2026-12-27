@@ -96,7 +96,7 @@ export function buatMisi(scene, elemen) {
 
   let wang = 0, misi = null, dekat = null, aktif = false, mesej = '', masaMesej = 0;
   try { wang = Number(localStorage.getItem('melaka-wang')) || 0; } catch {}
-  const panel = elemenUI('div', 'top:60px;left:12px;max-width:260px');
+  const panel = elemenUI('div', 'top:58px;left:calc(min(150px,28vh) + 28px);max-width:220px');
   const cakap = elemenUI('button', 'right:24px;bottom:176px');
 
   let posisi = { x: 0, z: 0 }, tempat = [], cop = [];
