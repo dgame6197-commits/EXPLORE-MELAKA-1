@@ -35,8 +35,9 @@ function kawasan(senarai, titik, y) {
 
 function label(teks) {
   const c = document.createElement('canvas');
-  c.width = 512; c.height = 64;
+  c.width = 256; c.height = 32;
   const g = c.getContext('2d');
+  g.scale(0.5, 0.5); // jimat memori telefon
   g.font = '600 30px system-ui';
   g.textAlign = 'center';
   g.lineWidth = 6;
@@ -58,15 +59,15 @@ export function binaBandar(scene, elemen) {
     if (!e.geometry) continue;
     const tag = e.tags || {};
     const titik = e.geometry.map(keMeter);
-    const tertutup = e.nodes?.[0] === e.nodes?.at(-1);
-    if (tag.building && tertutup) kawasan(lapisan.bangunan, titik, 0.2);
-    else if (tag.natural === 'water' && tertutup) kawasan(lapisan.air, titik, 0.1);
-    else if (tag.waterway) jalur(lapisan.air, titik, tag.waterway === 'river' ? 30 : 4, 0.1);
+    const tertutup = e.nodes?.[0] === e.nodes?.[e.nodes.length - 1];
+    if (tag.building && tertutup) kawasan(lapisan.bangunan, titik, -0.1);
+    else if (tag.natural === 'water' && tertutup) kawasan(lapisan.air, titik, -0.15);
+    else if (tag.waterway) jalur(lapisan.air, titik, tag.waterway === 'river' ? 30 : 4, -0.15);
     else if (tag.highway) {
       const lebar = LEBAR[tag.highway] || 6;
       const kecil = lebar <= 2 || tag.highway === 'pedestrian';
-      jalur(kecil ? lapisan.laluan : lapisan.jalan, titik, lebar, kecil ? 0.3 : 0.4);
-      if (lebar >= 8) jalur(lapisan.garisan, titik, 0.25, 0.5);
+      jalur(kecil ? lapisan.laluan : lapisan.jalan, titik, lebar, kecil ? -0.02 : 0.02);
+      if (lebar >= 8) jalur(lapisan.garisan, titik, 0.25, 0.1);
       if (tag.name) {
         for (let i = 1; i < titik.length; i++) segmen.push([titik[i - 1], titik[i], tag.name]);
         if (!dilabel.has(tag.name)) {
