@@ -168,7 +168,7 @@ export function buatMisi(scene, elemen) {
   cakap.onclick = () => { ambil(); cakap.blur(); };
   addEventListener('keydown', e => {
     if (e.repeat) return;
-    if (e.code === 'KeyF') ambil();
+    if (e.code === 'KeyF' || e.code === 'KeyE') ambil();
     if (e.code === 'KeyT') bukaTel();
   });
 
