@@ -5,6 +5,7 @@ import { binaBandar } from './city.js';
 import { binaBangunan } from './bangunan.js';
 import { buatPemain } from './player.js';
 import { buatMisi } from './missions.js';
+import { buatMinimap } from './minimap.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -44,7 +45,7 @@ controls.keyPanSpeed = 30;
 
 const paparan = document.getElementById('jalan');
 let segmen = [];
-let pemain, misi;
+let pemain, misi, mini;
 const jam = new THREE.Clock();
 
 function jarak(p, [a, b]) {
@@ -64,7 +65,7 @@ setInterval(() => {
 }, 300);
 
 muatPeta()
-  .then(elemen => { segmen = binaBandar(scene, elemen); binaBangunan(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); paparan.textContent = 'Bandaraya Melaka'; })
+  .then(elemen => { segmen = binaBandar(scene, elemen); binaBangunan(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); paparan.textContent = 'Bandaraya Melaka'; })
   .catch(e => { paparan.textContent = `${e.message}. Tunggu seminit, kemudian muat semula halaman.`; });
 
 addEventListener('resize', () => {
@@ -77,7 +78,8 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(jam.getDelta(), 0.05);
   const berjalan = pemain?.(dt);
   if (!berjalan) controls.update();
-  misi?.(dt, controls.target, camera, berjalan);
+  const sasaran = misi?.(dt, controls.target, camera, berjalan);
+  mini?.(dt, controls.target, camera, sasaran, berjalan);
   // bayang mengikut kawasan yang sedang dilihat
   matahari.target.position.copy(controls.target);
   matahari.position.copy(controls.target).add(new THREE.Vector3(200, 300, 100));
