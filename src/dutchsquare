@@ -1,0 +1,252 @@
+import * as THREE from 'three';
+import { keMeter } from './map.js';
+
+const MERAH = 0xa53a30, GEREJA = 0xb9574d, PUTIH = 0xf2ede3, ATAP = 0x8f3f2c;
+const simpan = {};
+const bahan = w => simpan[w] ||= new THREE.MeshStandardMaterial({ color: w, roughness: 0.85 });
+function letak(induk, geo, w, x, y, z) {
+  const m = new THREE.Mesh(geo, typeof w === 'number' ? bahan(w) : w);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  induk.add(m);
+  return m;
+}
+const kotak = (l, t, p) => new THREE.BoxGeometry(l, t, p);
+const silinder = (a, b, t, n = 16) => new THREE.CylinderGeometry(a, b, t, n);
+function tekstur(l, t, lukis) {
+  const c = document.createElement('canvas');
+  c.width = l; c.height = t;
+  lukis(c.getContext('2d'));
+  const x = new THREE.CanvasTexture(c);
+  x.colorSpace = THREE.SRGBColorSpace;
+  return x;
+}
+function papan(induk, teks, l, t, x, y, z, warna = '#fff', latar) {
+  const map = tekstur(512, Math.round(512 * t / l), g => {
+    const h = g.canvas.height, baris = teks.split('\n');
+    if (latar) { g.fillStyle = latar; g.fillRect(0, 0, 512, h); }
+    g.fillStyle = warna; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `bold ${h / baris.length * 0.7}px Georgia`;
+    baris.forEach((b, i) => g.fillText(b, 256, h * (i + 0.5) / baris.length, 500));
+  });
+  return letak(induk, new THREE.PlaneGeometry(l, t), new THREE.MeshStandardMaterial({ map, transparent: true }), x, y, z);
+}
+// pintu atau tingkap melengkung
+function lengkung(induk, l, t, warna, x, y, z) {
+  letak(induk, new THREE.PlaneGeometry(l, t), warna, x, y + t / 2, z);
+  letak(induk, new THREE.CircleGeometry(l / 2, 16, 0, Math.PI), warna, x, y + t, z);
+}
+
+function gereja(g, lebar) {
+  const s = lebar / 14;
+  letak(g, kotak(14, 10, 0.8), GEREJA, 0, 5, 0);
+  letak(g, new THREE.CylinderGeometry(5, 5, 0.8, 32, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), GEREJA, 0, 10, 0);
+  letak(g, kotak(2, 2.4, 0.9), GEREJA, 0, 15.6, 0);
+  lengkung(g, 0.8, 0.8, 0x3a1c18, 0, 15.2, 0.47);
+  letak(g, new THREE.ConeGeometry(1.5, 1, 4).rotateY(Math.PI / 4), GEREJA, 0, 17.3, 0);
+  letak(g, kotak(0.35, 2.6, 0.2), PUTIH, 0, 12.6, 0.5);
+  letak(g, kotak(1.7, 0.35, 0.2), PUTIH, 0, 13.1, 0.5);
+  papan(g, 'CHRIST   CHURCH   MELAKA\n1753', 12, 2, 0, 8.6, 0.42);
+  letak(g, kotak(13, 0.6, 3), GEREJA, 0, 6.2, 1.8);
+  for (const x of [-6, -2, 2, 6]) letak(g, kotak(1.1, 6, 1.1), GEREJA, x, 3, 2.8);
+  for (const x of [-4, 0, 4]) lengkung(g, 2.6, 3.2, 0x4a1f1b, x, 0, 0.42);
+  for (let x = -6; x <= 6; x += 2) letak(g, silinder(0.18, 0.25, 0.9), PUTIH, x, 0.45, 5);
+  g.scale.setScalar(s);
+}
+
+function menara(g, l) {
+  letak(g, kotak(l, 14, l), MERAH, 0, 7, 0);
+  letak(g, kotak(l + 1.6, 0.4, l + 1.6), 0x4a2a20, 0, 14.2, 0);
+  letak(g, new THREE.ConeGeometry((l + 1.6) * 0.72, 2.4, 4).rotateY(Math.PI / 4), ATAP, 0, 15.6, 0);
+  const jam = tekstur(128, 128, c => {
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill();
+    c.strokeStyle = '#222'; c.lineWidth = 7; c.stroke();
+    c.beginPath(); c.moveTo(64, 20); c.lineTo(64, 64); c.lineTo(94, 76); c.stroke();
+  });
+  const muka = new THREE.MeshBasicMaterial({ map: jam, transparent: true });
+  for (let i = 0; i < 4; i++) {
+    const sisi = new THREE.Group();
+    sisi.rotation.y = i * Math.PI / 2;
+    g.add(sisi);
+    const z = l / 2 + 0.03;
+    letak(sisi, new THREE.CircleGeometry(0.8, 24), muka, 0, 12.3, z);
+    for (const x of [-l / 4, l / 4]) {
+      lengkung(sisi, 1, 1.8, PUTIH, x, 6.6, z);
+      lengkung(sisi, 0.7, 1.6, 0x30454f, x, 6.75, z + 0.02);
+    }
+    lengkung(sisi, 1.6, 2, PUTIH, 0, 0, z);
+  }
+}
+
+function stadthuys(g, lebar) {
+  const n = Math.floor(lebar / 3);
+  for (let i = 0; i < n; i++) for (const y of [2.2, 5.4]) {
+    const x = (i - (n - 1) / 2) * 3;
+    letak(g, kotak(1.5, 2.1, 0.15), PUTIH, x, y, 0.1);
+    for (let k = -3; k <= 3; k++) letak(g, kotak(1.3, 0.05, 0.05), 0x9c968c, x, y + k * 0.27, 0.2);
+  }
+  // anjung masuk
+  letak(g, new THREE.ConeGeometry(3.6, 1.4, 4).rotateY(Math.PI / 4), ATAP, 0, 4.6, 2);
+  for (const x of [-2.2, 2.2]) letak(g, silinder(0.25, 0.25, 3.9), MERAH, x, 1.95, 3.8);
+  papan(g, 'STADTHUYS', 4.4, 0.8, 0, 3.5, 4);
+  // anjung atas berwarna putih
+  letak(g, kotak(8, 2.6, 2.6), PUTIH, lebar / 2 - 4.5, 6.6, 1.3);
+  for (let k = -3; k <= 3; k++) letak(g, kotak(0.7, 1.4, 0.1), 0x39505a, lebar / 2 - 4.5 + k, 6.7, 2.65);
+  // gerai berkanopi merah gelap
+  for (let x = -lebar / 2 + 2; x < -4; x += 3.4) {
+    letak(g, kotak(3, 0.15, 2), 0x6e1423, x, 2.7, 1.4).rotation.x = 0.25;
+    letak(g, kotak(2.6, 0.9, 0.8), 0x6b4a35, x, 0.45, 1.6);
+    for (let k = -2; k <= 2; k++) letak(g, new THREE.SphereGeometry(0.2, 8, 6), [0xe0b020, 0x2a7ab8, 0xc8386a][(k + 2) % 3], x + k * 0.5, 1.1, 1.6);
+  }
+}
+
+function beca(induk, x, z, warna) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  induk.add(g);
+  for (const [a, b] of [[-0.6, 0], [0.6, 0], [0, 1.3]]) letak(g, new THREE.TorusGeometry(0.42, 0.06, 8, 20).rotateY(Math.PI / 2), warna, a, 0.48, b);
+  letak(g, kotak(1.1, 0.5, 0.8), warna, 0, 0.75, 0);
+  letak(g, new THREE.SphereGeometry(0.8, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xd8386f, 0, 1.45, -0.1).scale.y = 0.5;
+  for (let i = 0; i < 10; i++) letak(g, new THREE.SphereGeometry(0.11, 8, 6), i % 2 ? 0xffd21f : 0xff5a8a, Math.cos(i * 0.63) * 0.65, 1.05, Math.sin(i * 0.63) * 0.5);
+}
+
+function pokok(induk, x, z) {
+  letak(induk, silinder(0.5, 0.8, 6, 10), 0x5c4632, x, 3, z);
+  for (const [a, y, b, r] of [[0, 8.5, 0, 3.4], [2.6, 7.4, 1, 2.4], [-2.4, 7.6, -1, 2.6], [0.5, 7, -2.5, 2.2], [-1, 9.8, 1.5, 2.2]])
+    letak(induk, new THREE.IcosahedronGeometry(r, 2), y > 8 ? 0x3f7a35 : 0x2f6329, x + a, y, z + b);
+}
+
+function taman(scene, p, r) {
+  letak(scene, silinder(r, r, 0.5, 48), 0x5f8a3c, p.x, 0.55, p.z);
+  for (let i = 0; i < 36; i++) {
+    const a = i * Math.PI / 18, b = letak(scene, kotak(r * 0.172, 0.4, 0.45), i % 2 ? 0x1c1c1c : PUTIH, p.x + r * Math.cos(a), 0.75, p.z + r * Math.sin(a));
+    b.rotation.y = Math.PI / 2 - a;
+    for (const [f, w, s] of [[0.84, 0xc92a22, 0.42], [0.64, 0x9bb233, 0.36]])
+      letak(scene, new THREE.IcosahedronGeometry(s, 1), w, p.x + r * f * Math.cos(a), 1, p.z + r * f * Math.sin(a));
+  }
+  for (const x of [-r * 0.3, r * 0.3]) letak(scene, new THREE.DodecahedronGeometry(0.8), 0x4d423a, p.x + x, 1.3, p.z);
+  for (const [x, z] of [[0, 0.3], [-0.15, -0.3], [0.2, -0.2]]) { // patung kancil putih
+    letak(scene, new THREE.CapsuleGeometry(0.22, 0.45, 4, 8).rotateZ(Math.PI / 2), PUTIH, p.x + x * r, 1.35, p.z + z * r);
+    letak(scene, new THREE.SphereGeometry(0.17, 8, 8), PUTIH, p.x + x * r + 0.45, 1.65, p.z + z * r);
+  }
+}
+
+// turapan blok merah mengikut bentuk jalan sebenar
+function turapan(scene, elemen, pusat) {
+  const map = tekstur(128, 128, g => {
+    for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) {
+      g.fillStyle = y === 3 || y === 4 && x % 2 ? '#9c8f8a' : (x + y) % 3 ? '#a5615a' : '#945049';
+      g.fillRect(x * 32 + (y % 2) * 16, y * 16, 31, 15);
+    }
+  });
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const pos = [], uv = [];
+  for (const e of elemen) {
+    if (!e.tags?.highway || !e.geometry) continue;
+    const t = e.geometry.map(keMeter), r = /foot|path|steps/.test(e.tags.highway) ? 1.2 : 4;
+    for (let i = 1; i < t.length; i++) {
+      const a = t[i - 1], b = t[i];
+      if (Math.hypot((a.x + b.x) / 2 - pusat.x, (a.z + b.z) / 2 - pusat.z) > 55) continue;
+      const d = Math.hypot(b.x - a.x, b.z - a.z) || 1, x = -(b.z - a.z) / d * r, z = (b.x - a.x) / d * r;
+      for (const [p, s] of [[a, 1], [b, 1], [a, -1], [a, -1], [b, 1], [b, -1]]) {
+        pos.push(p.x + x * s, 0.53, p.z + z * s);
+        uv.push((p.x + x * s) / 3, (p.z + z * s) / 3);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  letak(scene, geo, new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide }), 0, 0, 0).castShadow = false;
+}
+
+export function binaDutchSquare(scene, elemen) {
+  const bangunan = elemen.filter(e => e.tags?.building && e.geometry).map(e => {
+    const t = e.geometry.map(keMeter).slice(0, -1), xs = t.map(p => p.x), zs = t.map(p => p.z);
+    return { t, nama: e.tags.name || '', x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2,
+      saiz: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) };
+  });
+  const jarak = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const cari = corak => bangunan.find(b => corak.test(b.nama));
+
+  const gelung = elemen.filter(e => e.tags?.junction === 'roundabout' && e.geometry).map(e => {
+    const t = e.geometry.map(keMeter);
+    const p = { x: t.reduce((s, q) => s + q.x, 0) / t.length, z: t.reduce((s, q) => s + q.z, 0) / t.length };
+    return { ...p, r: t.reduce((s, q) => s + jarak(p, q), 0) / t.length };
+  }).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+  const pusat = gelung || { x: 0, z: 0, r: 9 };
+
+  // pasang model di dinding bangunan yang menghadap bulatan
+  function diDinding(b, lukis) {
+    let terbaik = null;
+    b.t.forEach((p, i) => {
+      const q = b.t[(i + 1) % b.t.length], l = jarak(p, q);
+      if (l < 6) return;
+      const m = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
+      let nx = -(q.z - p.z) / l, nz = (q.x - p.x) / l;
+      if ((m.x - b.x) * nx + (m.z - b.z) * nz < 0) { nx = -nx; nz = -nz; }
+      const skor = (nx * (pusat.x - m.x) + nz * (pusat.z - m.z)) / (jarak(m, pusat) || 1) + l / 100;
+      if (!terbaik || skor > terbaik.skor) terbaik = { skor, m, nx, nz, l };
+    });
+    if (!terbaik) return;
+    const g = new THREE.Group(), { m, nx, nz, l } = terbaik;
+    g.position.set(m.x + nx * 0.5, 0, m.z + nz * 0.5);
+    g.rotation.y = Math.atan2(nx, nz);
+    scene.add(g);
+    lukis(g, l);
+    return g;
+  }
+
+  turapan(scene, elemen, pusat);
+  if (gelung) taman(scene, pusat, Math.max(3, pusat.r - 4.5));
+
+  const c = cari(/christ church/i);
+  if (c) diDinding(c, (g, l) => gereja(g, Math.min(l, 14)));
+
+  const s = cari(/stadthuys/i);
+  if (s) {
+    const g = diDinding(s, (g, l) => {
+      stadthuys(g, Math.max(l, 14));
+      [0xc8386a, 0x2a7ab8, 0xe0b020].forEach((w, i) => beca(g, 5 + i * 2, 5, w));
+    });
+    // menara telekom di belakang
+    if (g) letak(scene, silinder(0.5, 3, 40, 4).clone(), new THREE.MeshBasicMaterial({ color: 0x9aa0a6, wireframe: true }), s.x + 18, 20, s.z + 8);
+  }
+
+  const m = cari(/clock|menara jam|tang beng/i) ||
+    bangunan.filter(b => b.saiz < 9 && jarak(b, pusat) < 50).sort((a, b) => jarak(a, pusat) - jarak(b, pusat))[0];
+  if (m) {
+    const g = new THREE.Group();
+    g.position.set(m.x, 0, m.z);
+    scene.add(g);
+    menara(g, Math.min(8, m.saiz + 0.6));
+    if (c) { // air pancut di antara menara dan gereja
+      const x = (m.x + c.x) / 2, z = (m.z + c.z) / 2;
+      letak(scene, silinder(3, 3.2, 0.7, 32), 0x8a8078, x, 0.35, z);
+      letak(scene, silinder(2.7, 2.7, 0.1, 32), 0x4aa3c4, x, 0.75, z);
+      letak(scene, silinder(0.3, 0.5, 2.6), 0x8a8078, x, 1.6, z);
+    }
+  }
+
+  // tembok merah di tenggara bulatan, dijauhkan daripada jalan
+  const jalan = elemen.filter(e => e.tags?.highway && e.geometry).flatMap(e => e.geometry.map(keMeter));
+  let d = pusat.r + 8, w;
+  do { w = { x: pusat.x + 0.6 * d, z: pusat.z + 0.8 * d }; d += 1; } while (d < 45 && jalan.some(p => jarak(p, w) < 6));
+  const g = new THREE.Group();
+  g.position.set(w.x, 0, w.z);
+  g.rotation.y = Math.atan2(-0.6, -0.8);
+  scene.add(g);
+  letak(g, kotak(22, 3, 0.8), MERAH, 0, 1.5, 0);
+  letak(g, kotak(22, 1, 2), 0x3f7a35, 0, 3.4, -0.8);
+  papan(g, 'SELAMAT DATANG\nBANDARAYA MELAKA', 11, 2.6, 4.5, 4, 0.45, '#c41f1f', '#fffdf5');
+  papan(g, 'MELAKA\n2027', 4, 2.6, -4, 4.3, 0.5, '#d2491a', '#ffe9a8');
+  const bendera = tekstur(128, 80, x => {
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 80);
+    x.fillStyle = '#c8102e'; x.fillRect(0, 0, 128, 40);
+    x.fillStyle = '#10246b'; x.fillRect(0, 0, 64, 40);
+    x.fillStyle = '#ffd100'; x.font = '34px serif'; x.fillText('☪', 16, 32);
+  });
+  letak(g, new THREE.PlaneGeometry(4, 2.5), new THREE.MeshStandardMaterial({ map: bendera }), -8.8, 4.4, 0.5);
+  for (const x of [-9, 0, 9]) pokok(g, x, -5);
+}
