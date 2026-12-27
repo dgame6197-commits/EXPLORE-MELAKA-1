@@ -76,7 +76,7 @@ export function buatKenderaan({ scene, halang, camera, controls, mula, w, anggot
     scene.add(v.g);
   }
 
-  let naik = null, laju = 0, dekat = null, tampak = false;
+  let brek = false, naik = null, laju = 0, dekat = null, tampak = false;
   const b = butang('Naik', 'right:24px;bottom:112px;display:none');
   const meter = butang('', 'left:50%;bottom:28px;transform:translateX(-50%);display:none');
 
@@ -96,7 +96,11 @@ export function buatKenderaan({ scene, halang, camera, controls, mula, w, anggot
     } else if (dekat) { naik = dekat; laju = 0; }
   }
   b.onclick = () => { tukar(); b.blur(); };
-  addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat) tukar(); });
+  addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat) tukar();
+    if (e.code === 'Space') brek = true; });
+
+  addEventListener('keyup', e => { if (e.code === 'Space') brek = false; });
+  addEventListener('blur', () => brek = false);
 
   return {
     papar(aktif) { tampak = aktif; if (!aktif) { b.style.display = meter.style.display = 'none'; laju = 0; } },
@@ -112,6 +116,7 @@ export function buatKenderaan({ scene, halang, camera, controls, mula, w, anggot
       if (my > 0.1) laju += my * v.pecut * (laju < 0 ? 2.5 : 1) * dt;
       else if (my < -0.1) laju += my * v.pecut * (laju > 0 ? 2.5 : 0.5) * dt;
       else laju -= Math.sign(laju) * Math.min(Math.abs(laju), 3 * dt);
+      if (brek) laju -= Math.sign(laju) * Math.min(Math.abs(laju), 20 * dt);
       laju = THREE.MathUtils.clamp(laju, -6, v.had);
 
       const h = v.g.rotation.y - THREE.MathUtils.clamp(mx, -1, 1) * v.pusing * THREE.MathUtils.clamp(laju / 7, -1, 1) * dt;
