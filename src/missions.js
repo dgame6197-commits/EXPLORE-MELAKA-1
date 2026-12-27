@@ -123,7 +123,9 @@ export function buatMisi(scene, elemen) {
       return;
     }
     const asal = dari ? dari.p : posisi;
-    let pilihan = antara(asal, 80, 350);
+    const [min, maks] = pilih([[40, 150], [150, 350], [350, 900]]);
+    let pilihan = antara(asal, min, maks);
+    if (!pilihan.length) pilihan = antara(asal, 40, 900);
     if (k.lawat) {
       const khas = pilihan.filter(t => /Hang Jebat|Gereja|Kota|Merdeka/i.test(t.nama));
       if (khas.length) pilihan = khas;
@@ -131,7 +133,7 @@ export function buatMisi(scene, elemen) {
     if (!pilihan.length) return;
     misi = { ...k, ke: pilih(pilihan) };
     if (!dari && !k.lawat) {
-      const ambilDi = antara(asal, 30, 150);
+      const ambilDi = antara(asal, 30, 400);
       if (ambilDi.length) {
         misi.hantar = misi.ke;
         misi.ke = pilih(ambilDi);
@@ -231,5 +233,6 @@ export function buatMisi(scene, elemen) {
     } else {
       panel.textContent = masaMesej > 0 ? mesej : `RM${wang} | Cari orang bertanda kuning`;
     }
+    return misi?.ke;
   };
 }
