@@ -6,6 +6,7 @@ import { binaBangunan } from './bangunan.js';
 import { buatPemain } from './player.js';
 import { buatMisi } from './missions.js';
 import { buatMinimap } from './minimap.js';
+import { binaDutchSquare } from './dutchsquare.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -65,7 +66,7 @@ setInterval(() => {
 }, 300);
 
 muatPeta()
-  .then(elemen => { segmen = binaBandar(scene, elemen); binaBangunan(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); paparan.textContent = 'Bandaraya Melaka'; })
+  .then(elemen => { segmen = binaBandar(scene, elemen); binaBangunan(scene, elemen); binaDutchSquare(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); paparan.textContent = 'Bandaraya Melaka'; })
   .catch(e => { paparan.textContent = `${e.message}. Tunggu seminit, kemudian muat semula halaman.`; });
 
 addEventListener('resize', () => {
