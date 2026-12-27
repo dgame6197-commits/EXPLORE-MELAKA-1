@@ -2,7 +2,7 @@
   "name": "explore-melaka",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build" },
+  "scripts": { "dev": "vite", "build": "node scripts/ambil-peta.mjs && vite build" },
   "dependencies": { "three": "0.170.0" },
   "devDependencies": { "vite": "^6.0.0" }
 }
