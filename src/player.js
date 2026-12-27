@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { keMeter } from './map.js';
+import { buatKenderaan } from './vehicles.js';
 
 function dalam(x, z, t) {
   let d = false;
@@ -65,6 +66,8 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
   pad.appendChild(bulat);
   document.body.appendChild(pad);
 
+  const kenderaan = buatKenderaan({ scene, halang, camera, controls, mula, w, anggota, butang });
+
   mod.onclick = () => {
     aktif = !aktif;
     controls.enabled = !aktif;
@@ -74,6 +77,7 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
     camera.near = aktif ? 0.3 : 2;
     camera.updateProjectionMatrix();
     if (!aktif) camera.position.copy(w.position).add(new THREE.Vector3(0, 120, 150));
+    kenderaan.papar(aktif);
     mod.blur();
   };
   bLari.onclick = () => { lari = !lari; bLari.textContent = lari ? 'Berjalan' : 'Lari'; bLari.blur(); };
@@ -108,6 +112,12 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
     if (!aktif) return false;
     const mx = joy.x + tekan('KeyD', 'ArrowRight') - tekan('KeyA', 'ArrowLeft');
     const my = joy.y + tekan('KeyW', 'ArrowUp') - tekan('KeyS', 'ArrowDown');
+    if (kenderaan.kemaskini(dt, mx, my)) {
+      bLari.style.display = 'none';
+      return true;
+    }
+    bLari.style.display = 'block';
+    w.position.y = 0;
     const kuat = Math.min(1, Math.hypot(mx, my));
     if (kuat > 0.1) {
       const laju = (lari || tekan('ShiftLeft', 'ShiftRight') ? 8 : 3) * kuat;
