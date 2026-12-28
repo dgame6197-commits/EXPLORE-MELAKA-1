@@ -477,16 +477,17 @@ export function binaDutchSquare(scene, elemen) {
     const q = { x: pusat.x + d * Math.cos(sudut + beza), z: pusat.z + d * Math.sin(sudut + beza) };
     if (jalan.every(p => jarak(p, q) > 5)) { w = q; break cari2; }
   }
-  if (s && depan) { // cantumkan hujung kiri tembok terus pada dinding Stadthuys
-    const sudut = depan.rotation.y, sn = Math.sin(sudut), kos = Math.cos(sudut);
-    const setempat = s.t.map(p => {
-      const dx = p.x - depan.position.x, dz = p.z - depan.position.z;
-      return { u: dx * kos - dz * sn, v: dx * sn + dz * kos };
+  if (s) { // kekal di tapak asal; anjak sahaja hujung kiri sehingga mencecah Stadthuys
+    const sudut = Math.atan2(pusat.x - w.x, pusat.z - w.z);
+    const hujung = { x: w.x - Math.cos(sudut) * 11, z: w.z + Math.sin(sudut) * 11 };
+    let dekat = null;
+    s.t.forEach((a, k) => {
+      const b = s.t[(k + 1) % s.t.length], dx = b.x - a.x, dz = b.z - a.z;
+      const f = THREE.MathUtils.clamp(((hujung.x - a.x) * dx + (hujung.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      const q = { x: a.x + dx * f, z: a.z + dz * f };
+      if (!dekat || jarak(q, hujung) < jarak(dekat, hujung)) dekat = q;
     });
-    const uMaks = Math.max(...setempat.map(p => p.u));
-    const v = Math.max(...setempat.filter(p => p.u > uMaks - 3).map(p => p.v));
-    const u = uMaks + 10.6; // tembok bermula di x = -11, jadi bertindih 0.4 m
-    w = { x: depan.position.x + kos * u + sn * v, z: depan.position.z - sn * u + kos * v, sudut };
+    w = { x: w.x + dekat.x - hujung.x, z: w.z + dekat.z - hujung.z, sudut };
   }
   const g = new THREE.Group();
   g.position.set(w.x, 0, w.z);
