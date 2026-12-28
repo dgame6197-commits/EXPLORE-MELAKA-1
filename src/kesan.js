@@ -39,7 +39,7 @@ function pbr(scene) {
       o.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       Object.assign(m, { map: albedo, normalMap: normal, roughnessMap: kasar });
     } else if (m.map && !m.transparent) {
-      m.bumpMap = m.map; m.bumpScale = 1.2;
+      m.bumpMap = m.map; m.bumpScale = 0.5;
     }
     m.needsUpdate = true;
   });
@@ -111,7 +111,7 @@ export function tambahKesan(composer, camera, matahari) {
         for (int i = 0; i < 24; i++) { p += langkah; sinar += max(texture2D(tDiffuse, p).rgb - 0.6, 0.0); }
         c += sinar / 24.0 * kuat * vec3(1.0, 0.85, 0.6);
         float l = dot(c, vec3(0.299, 0.587, 0.114));
-        c = mix(vec3(l), c, 1.18);
+        c = mix(vec3(l), c, 1.08);
         c = (c - 0.18) * 1.06 + 0.18;
         c *= vec3(1.03, 1.0, 0.96);
         c *= 1.0 - 0.25 * dot(v - 0.5, v - 0.5);
