@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { keMeter } from './map.js';
 import { aras } from './bukit.js';
+import { halangan } from './warisan.js';
 import { buatKenderaan } from './vehicles.js';
 
 function dalam(x, z, t) {
@@ -43,7 +44,7 @@ function butang(teks, gaya) {
 }
 
 export function buatPemain(scene, elemen, camera, kanvas, controls) {
-  const tapak = elemen.filter(e => e.tags?.building && e.geometry && !e.dibuang).map(e => e.geometry.map(keMeter));
+  const tapak = elemen.filter(e => e.tags?.building && e.geometry && !e.dibuang).map(e => e.geometry.map(keMeter)).concat(halangan);
   const halang = (x, z) => tapak.some(t => dalam(x, z, t));
   const { w, anggota } = binaWatak();
   // mula di jalan yang paling dekat dengan Stadthuys
