@@ -12,10 +12,14 @@ button{user-select:none;-webkit-user-select:none}
 #jalan{top:12px;left:12px;font-weight:600}
 #kredit{bottom:6px;right:6px;font-size:11px;padding:3px 8px}
 #kredit a{color:#fff}
-#poster{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;background:linear-gradient(#3b1f4a,#e8743b 70%,#245a6b)}
-#poster svg{position:absolute;inset:0;width:100%;height:100%}
-#poster h1{position:absolute;top:6%;margin:0;padding:0 12px;text-align:center;color:#fff6dc;font:900 clamp(32px,8vw,76px) Georgia,serif;text-shadow:0 4px 0 #7a2e22}
-#mula{position:relative;margin-bottom:5vh;padding:14px 56px;border:3px solid #fff6dc;border-radius:40px;background:#a93a2c;color:#fff;font:800 24px system-ui;cursor:pointer}
+#poster{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:16px;overflow:auto;text-align:center;background:#0f1b2de8;color:#fff}
+#poster h1{margin:0;font-size:clamp(24px,7vw,48px);letter-spacing:2px;color:#ffd36a}
+#kawasan{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,420px)}
+.kaw{padding:12px 6px;border:2px solid #ffd36a;border-radius:10px;background:#5c1616;font-weight:700}
+.kaw small{display:block;font-size:11px;color:#ffd36a}
+.kaw.tutup{opacity:.45;border-color:#888}
+#mula{padding:13px 44px;border:0;border-radius:10px;background:#c0392b;color:#fff;font:800 18px system-ui;cursor:pointer}
+.nota{margin:0;font-size:12px;opacity:.7;line-height:1.6}
 </style>
 </head>
 <body>
@@ -33,23 +37,12 @@ addEventListener('error', e => window.gagal(e.message || 'fail game tidak dapat 
 addEventListener('unhandledrejection', e => window.gagal(String(e.reason)));
 </script>
 <div id="poster">
-<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-<circle cx="200" cy="130" r="55" fill="#ffd36b"/>
-<path d="M0 190H400V240H0Z" fill="#245a6b"/>
-<path d="M40 190V120H170V190ZM80 120V80H115V120Z" fill="#a93a2c"/>
-<path d="M32 122L105 100L178 122ZM74 82L97 55L121 82Z" fill="#6d2318"/>
-<circle cx="97" cy="98" r="9" fill="#fff"/>
-<g fill="#f7e9cf"><path d="M52 135h14v20H52zM80 135h14v20H80zM116 135h14v20h-14zM144 135h14v20h-14zM96 165h18v25H96z"/></g>
-<path d="M235 190V118h14v-12h14V92q22-30 44 0v14h14v12h14v72h-32v-30q-18-30-36 0v30Z" fill="#9a8570"/>
-<path d="M243 130h16v24h-16zM311 130h16v24h-16zM277 98h16v18h-16z" fill="#5a4636"/>
-<path d="M235 118h100M249 106h72" stroke="#cdbba3" stroke-width="4"/>
-<g stroke="#1f4d32" stroke-width="7" fill="none" stroke-linecap="round"><path d="M360 190q-8-40 4-75M364 115q-30-12-42 12M364 115q28-14 40 10M364 115q-8-30-35-26M364 115q14-28 36-20"/></g>
-<path d="M185 208h70l-12 14h-46Z" fill="#f7e9cf"/>
-</svg>
-<h1>EXPLORE MELAKA</h1>
+<h1>EXPLORE<br>BANDARAYA MELAKA</h1>
+<div id="kawasan"><div class="kaw">Bandaraya Melaka<small>TERSEDIA</small></div><div class="kaw tutup">Ayer Keroh<small>COMING SOON</small></div><div class="kaw tutup">Alor Gajah<small>COMING SOON</small></div><div class="kaw tutup">Jasin<small>COMING SOON</small></div></div>
 <progress id="bar" max="100" value="10" style="position:relative;width:min(280px,70vw)"></progress>
 <p id="status" style="position:relative;margin:6px 12px;color:#fff;font-weight:600;text-align:center">Memuatkan game…</p>
 <button id="mula" disabled>Memuatkan…</button>
+<p class="nota">Telefon: kayu bedik kiri untuk bergerak, seret skrin untuk pandang.<br>Komputer: WASD, Shift, E (kereta), seret tetikus.</p>
 </div>
 <script>
 const tunggu = setInterval(() => {
