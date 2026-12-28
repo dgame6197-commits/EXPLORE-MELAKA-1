@@ -161,8 +161,8 @@ export function buatMenu({ renderer, scene, camera, matahari, pemain }) {
     const naik = [...document.querySelectorAll('button')].some(b => b.textContent === 'Turun' && b.style.display !== 'none');
     const jalan = pemain.aktif();
     lompat.textContent = naik ? 'Brek' : 'Lompat';
-    lompat.style.display = tetapan.butang && jalan ? 'block' : 'none';
-    minyak.style.display = tetapan.butang && jalan && naik ? 'block' : 'none';
+    lompat.style.display = tetapan.butang && jalan && !naik ? 'block' : 'none';
+    minyak.style.display = false ? 'block' : 'none';
   }, 200);
 
   grafik();
