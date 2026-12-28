@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { keMeter } from './map.js';
+import { aras } from './bukit.js';
 
 const DINDING = [0xf3ead8, 0xe8c9a0, 0xcfe0d6, 0xf0d5cc, 0xd9dde6, 0xf6f4ee];
 const BUMBUNG = [0xa4492f, 0x8f3f2c, 0xb35a3a, 0x77787a];
@@ -46,14 +47,14 @@ function binaRumah(scene, elemen) {
     if (e.diganti) return; // dibina oleh dutchsquare.js; pokok tetap mengelak tapak ini
     const merah = /stadthuys|christ church/i.test(tag.name || '');
     const tingkat = parseInt(tag['building:levels']) || 2 + Math.floor(rawak(n) * 2);
-    const h = tingkat * 3.2;
+    const h = tingkat * 3.2, asas = aras(xs[0], zs[0]);
     const warna = new THREE.Color(merah ? 0xa93a2c : DINDING[n % DINDING.length]);
     let u = 0;
     t.forEach((p, i) => {
       const q = t[(i + 1) % t.length];
       const w = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.z - p.z) / 3));
       const v = [[p, 0, u], [q, 0, u + w], [q, h, u + w], [p, 0, u], [q, h, u + w], [p, h, u]];
-      for (const [s, y, uu] of v) { tambah(d, [s.x, y, s.z], warna); d.u.push(uu, y / 3.2); }
+      for (const [s, y, uu] of v) { tambah(d, [s.x, y + asas, s.z], warna); d.u.push(uu, y / 3.2); }
     });
     const atap = new THREE.Color(merah ? 0x8f3f2c : BUMBUNG[n % BUMBUNG.length]);
     const luas = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs));
@@ -61,11 +62,11 @@ function binaRumah(scene, elemen) {
       const tengah = { x: xs.reduce((s, x) => s + x) / t.length, z: zs.reduce((s, z) => s + z) / t.length };
       t.forEach((p, i) => {
         const q = t[(i + 1) % t.length];
-        for (const [s, y] of [[p, h], [q, h], [tengah, h + 2.5]]) tambah(a, [s.x, y, s.z], atap);
+        for (const [s, y] of [[p, h], [q, h], [tengah, h + 2.5]]) tambah(a, [s.x, y + asas, s.z], atap);
       });
     } else {
       for (const f of THREE.ShapeUtils.triangulateShape(t.map(p => new THREE.Vector2(p.x, p.z)), []))
-        for (const i of f) tambah(a, [t[i].x, h, t[i].z], atap);
+        for (const i of f) tambah(a, [t[i].x, h + asas, t[i].z], atap);
     }
   });
   scene.add(mesh(d.p, d.c, d.u, teksturTingkap()), mesh(a.p, a.c));
@@ -101,7 +102,7 @@ function binaPokok(scene, elemen, kotak) {
   for (const [geo, color] of [[batang, 0x8a7358], [daun, 0x3f7a35]]) {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide }), tempat.length);
     tempat.forEach(([x, z], i) => {
-      o.position.set(x, 0, z);
+      o.position.set(x, aras(x, z), z);
       o.rotation.y = rawak(i) * 6.3;
       o.scale.setScalar(0.8 + rawak(i + 5) * 0.4);
       o.updateMatrix();
