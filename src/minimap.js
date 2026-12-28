@@ -38,6 +38,9 @@ export function buatMinimap(scene, elemen) {
     return seterusnya;
   };
 
+  const sungai = elemen.filter(e => e.tags?.waterway === 'river' && e.geometry).map(e => e.geometry.map(keMeter));
+  const mercu = [[2.193974, 102.249156], [2.194338, 102.249455], [2.192646, 102.249614], [2.191880, 102.250238], [2.190984, 102.247258]]
+    .map(([lat, lon]) => keMeter({ lat, lon }));
   const c = document.createElement('canvas');
   c.width = c.height = 600;
   document.body.appendChild(c);
@@ -47,13 +50,13 @@ export function buatMinimap(scene, elemen) {
   document.body.appendChild(padam);
   let besar = false, pilihan = null, kunci = '', seterusnya = null, masa = 0, pemain = { x: 0, z: 0 };
   const gaya = () => {
-    c.style.cssText = 'position:fixed;border:3px solid #7a2e22;background:#dfe8d0;touch-action:none;' + (besar
+    c.style.cssText = 'position:fixed;border:2px solid #fff8;background:#27402f;touch-action:none;' + (besar
       ? 'left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,80vh);border-radius:12px;z-index:6'
       : 'left:12px;top:58px;width:min(150px,28vh);border-radius:50%;z-index:4');
     padam.style.display = besar ? 'block' : 'none';
   };
   gaya();
-  const pandangan = () => besar ? { x: 0, z: 0, r: 620 } : { x: pemain.x, z: pemain.z, r: 180 };
+  const pandangan = () => besar ? { x: 0, z: 0, r: 620 } : { x: pemain.x, z: pemain.z, r: 160 };
   c.addEventListener('pointerdown', e => {
     if (!besar) besar = true;
     else {
@@ -91,12 +94,28 @@ export function buatMinimap(scene, elemen) {
       g.stroke();
     };
     g.clearRect(0, 0, 600, 600);
-    garisan.forEach(t => lukis(t, '#666', besar ? 4 : 14));
-    if (titik.length) lukis(titik, '#1677ff', besar ? 9 : 18);
-    const bulat = (q, warna, r) => { g.fillStyle = warna; g.beginPath(); g.arc(X(q), Y(q), r, 0, 7); g.fill(); };
-    if (tujuan) bulat(tujuan, '#ffb400', besar ? 14 : 24);
+    sungai.forEach(t => lukis(t, '#5aa6c9', 30 * s));
+    garisan.forEach(t => lukis(t, '#d9d4c7', (besar ? 6 : 8) * s));
+    if (titik.length) lukis(titik, '#00d5ff', besar ? 9 : 18);
+    const bulat = (q, warna, r) => { g.fillStyle = warna; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); };
+    // di luar pandangan, ikon diletakkan di tepi bulatan
+    const tepi = q => {
+      let x = X(q) - 300, y = Y(q) - 300;
+      const d = Math.hypot(x, y), maks = 275;
+      if (!besar && d > maks) { x *= maks / d; y *= maks / d; }
+      return { x: 300 + x, y: 300 + y };
+    };
+    mercu.forEach(q => bulat(tepi(q), '#ffd36a', besar ? 9 : 16));
+    if (tujuan) bulat(tepi(tujuan), '#00d5ff', besar ? 16 : 28);
     const a = camera.getWorldDirection(new THREE.Vector3());
-    lukis([p, { x: p.x + a.x * 28 / s, z: p.z + a.z * 28 / s }], '#c01822', 8);
-    bulat(p, '#c01822', besar ? 12 : 20);
+    g.save();
+    g.translate(X(p), Y(p));
+    g.rotate(Math.atan2(a.x, -a.z));
+    g.fillStyle = '#ff3b30';
+    const k = besar ? 1 : 2;
+    g.beginPath(); g.moveTo(0, -15 * k); g.lineTo(10 * k, 12 * k); g.lineTo(-10 * k, 12 * k); g.fill();
+    g.restore();
+    g.fillStyle = '#fff'; g.font = 'bold 52px sans-serif'; g.textAlign = 'center';
+    g.fillText('U', 300, 55);
   };
 }
