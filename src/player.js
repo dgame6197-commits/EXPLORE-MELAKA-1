@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { keMeter } from './map.js';
 import { aras } from './bukit.js';
 import { halangan } from './warisan.js';
+import { diSungai } from './sungai.js';
+import { pandu } from './pandu.js';
 import { buatKenderaan } from './vehicles.js';
 
 function dalam(x, z, t) {
@@ -45,7 +47,7 @@ function butang(teks, gaya) {
 
 export function buatPemain(scene, elemen, camera, kanvas, controls) {
   const tapak = elemen.filter(e => e.tags?.building && e.geometry && !e.dibuang).map(e => e.geometry.map(keMeter)).concat(halangan);
-  const halang = (x, z) => tapak.some(t => dalam(x, z, t));
+  const halang = (x, z) => diSungai(x, z) || tapak.some(t => dalam(x, z, t));
   const { w, anggota } = binaWatak();
   // mula di jalan yang paling dekat dengan Stadthuys
   let mula = { x: 0, z: 0 }, min = Infinity;
@@ -116,9 +118,10 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
     const my = joy.y + tekan('KeyW', 'ArrowUp') - tekan('KeyS', 'ArrowDown');
     if (kenderaan.kemaskini(dt, mx, my)) {
       bLari.style.display = 'none';
+      pad.style.display = pandu.butang ? 'none' : 'block';
       return true;
     }
-    bLari.style.display = 'block';
+    bLari.style.display = pad.style.display = 'block';
     if (kekunci.has('Space') && tinggi === 0) vy = 4.5;
     vy -= 12 * dt;
     tinggi = Math.max(0, tinggi + vy * dt);
