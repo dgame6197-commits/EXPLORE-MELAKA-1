@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { keMeter } from './map.js';
+import { aras } from './bukit.js';
 
 export const LEBAR = { trunk: 14, primary: 12, secondary: 10, tertiary: 8, residential: 6, service: 4, footway: 2, path: 2, pedestrian: 5, steps: 2 };
 
@@ -52,6 +53,21 @@ function label(teks) {
   return s;
 }
 
+// pecahkan segi tiga panjang di atas bukit, kemudian naikkan ikut ketinggian
+function ikutBukit(data) {
+  const hasil = [];
+  const belah = (a, b, c) => {
+    const sisi = [[a, b, c], [b, c, a], [c, a, b]].map(s => [...s, Math.hypot(s[0][0] - s[1][0], s[0][2] - s[1][2])]).sort((p, q) => q[3] - p[3])[0];
+    const [p, q, r, l] = sisi;
+    if (l > 5 && [a, b, c, [(p[0] + q[0]) / 2, 0, (p[2] + q[2]) / 2]].some(v => aras(v[0], v[2]) > 0)) {
+      const t = [(p[0] + q[0]) / 2, p[1], (p[2] + q[2]) / 2];
+      belah(p, t, r); belah(t, q, r);
+    } else for (const v of [a, b, c]) hasil.push(v[0], v[1] + aras(v[0], v[2]), v[2]);
+  };
+  for (let i = 0; i < data.length; i += 9) belah(data.slice(i, i + 3), data.slice(i + 3, i + 6), data.slice(i + 6, i + 9));
+  return hasil;
+}
+
 export function binaBandar(scene, elemen) {
   const lapisan = { air: [], bangunan: [], laluan: [], jalan: [], garisan: [] };
   const segmen = [], dilabel = new Set();
@@ -74,7 +90,7 @@ export function binaBandar(scene, elemen) {
           dilabel.add(tag.name);
           const m = titik[Math.floor(titik.length / 2)];
           const s = label(tag.name);
-          s.position.set(m.x, 8, m.z);
+          s.position.set(m.x, 8 + aras(m.x, m.z), m.z);
           scene.add(s);
         }
       }
@@ -83,7 +99,7 @@ export function binaBandar(scene, elemen) {
   const warna = { air: 0x3d7f91, bangunan: 0xb9684a, laluan: 0xc9bda4, jalan: 0x3b3d40, garisan: 0xf1eee4 };
   for (const [nama, data] of Object.entries(lapisan)) {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(data, 3));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(ikutBukit(data), 3));
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: warna[nama], roughness: nama === 'air' ? 0.15 : 0.9 }));
     mesh.receiveShadow = true;
