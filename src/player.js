@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { keMeter } from './map.js';
+import { aras } from './bukit.js';
 import { buatKenderaan } from './vehicles.js';
 
 function dalam(x, z, t) {
@@ -42,7 +43,7 @@ function butang(teks, gaya) {
 }
 
 export function buatPemain(scene, elemen, camera, kanvas, controls) {
-  const tapak = elemen.filter(e => e.tags?.building && e.geometry).map(e => e.geometry.map(keMeter));
+  const tapak = elemen.filter(e => e.tags?.building && e.geometry && !e.dibuang).map(e => e.geometry.map(keMeter));
   const halang = (x, z) => tapak.some(t => dalam(x, z, t));
   const { w, anggota } = binaWatak();
   // mula di jalan yang paling dekat dengan Stadthuys
@@ -121,15 +122,16 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
     vy -= 12 * dt;
     tinggi = Math.max(0, tinggi + vy * dt);
     if (tinggi === 0) vy = 0;
-    w.position.y = tinggi;
+    w.position.y = aras(w.position.x, w.position.z) + tinggi;
     const kuat = Math.min(1, Math.hypot(mx, my));
     if (kuat > 0.1) {
       const laju = (lari || tekan('ShiftLeft', 'ShiftRight') ? 8 : 3) * kuat;
       const a = Math.atan2(-mx, my) + yaw;
       const dx = -Math.sin(a) * laju * dt, dz = -Math.cos(a) * laju * dt;
       // gelongsor di tepi dinding
-      if (!halang(w.position.x + dx, w.position.z)) w.position.x += dx;
-      if (!halang(w.position.x, w.position.z + dz)) w.position.z += dz;
+      const kini = aras(w.position.x, w.position.z);
+      if (!halang(w.position.x + dx, w.position.z) && aras(w.position.x + dx, w.position.z) - kini < 0.6) w.position.x += dx;
+      if (!halang(w.position.x, w.position.z + dz) && aras(w.position.x, w.position.z + dz) - kini < 0.6) w.position.z += dz;
       w.rotation.y = Math.atan2(dx, dz);
       masa += dt * laju * 2.2;
     }
@@ -137,7 +139,7 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
     anggota.forEach((s, i) => { s.rotation.x = (i === 0 || i === 3) ? ayun : -ayun; });
 
     // kamera orang ketiga, dirapatkan jika terhalang bangunan
-    const kepala = w.position.clone().setY(1.7);
+    const kepala = w.position.clone().setY(w.position.y + 1.7);
     const arah = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     let jauh = 1;
     while (jauh < 7 && !halang(kepala.x + arah.x * (jauh + 0.5), kepala.z + arah.z * (jauh + 0.5))) jauh += 0.5;
