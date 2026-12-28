@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { keMeter } from './map.js';
 import { LEBAR } from './city.js';
+import { binaBukit } from './bukit.js';
 
 export const MERAH = 0xd5372a, GEREJA = 0xdc4a3c, PUTIH = 0xfbf8f0, ATAP = 0xc75a32;
 const simpan = {};
@@ -208,6 +209,8 @@ function muzium(g) {
   for (let i = 0; i < 3; i++) letak(g, kotak(13.5, 0.18, 1.6 - i * 0.45), 0x9a9a9a, 0, 0.09 + i * 0.18, 0.9 - i * 0.22);
 }
 
+const scene_menara = (m, g) => { g.parent.userData.menara = m; };
+
 function galeri(g) {
   const sisi = new THREE.Group();
   sisi.position.set(-9.05, 0, -7.3);
@@ -219,7 +222,7 @@ function galeri(g) {
   belakang.rotation.y = Math.PI;
   g.add(belakang);
   for (let x = -7; x <= 7; x += 2.8) for (const y of [2.2, 5.6]) letak(belakang, kotak(1.1, 1.9, 0.1), PUTIH, x, y, 0);
-  letak(g, kotak(7, 19, 7), 0x8d9096, -6, 9.5, -19);
+  scene_menara(letak(g, kotak(7, 19, 7), 0x8d9096, -6, 9.5, -19), g);
   letak(g, kotak(18, 8, 14), MERAH, 0, 4, -7.3);
   letak(g, silinder(8, 8, 18.8, 3).rotateZ(Math.PI / 2), ATAP, 0, 9.2, -7.3).scale.set(1, 0.3, 1.1);
   letak(g, kotak(6.4, 11, 0.8), MERAH, 5.8, 5.5, 0);
@@ -511,6 +514,26 @@ export function binaDutchSquare(scene, elemen) {
   gl.rotation.y = gr.rotation.y;
   scene.add(gl);
   galeri(gl);
+  {
+    let n = null, min = 60;
+    const tengahGl = new THREE.Vector3(-9, 0, -7).applyAxisAngle(new THREE.Vector3(0, 1, 0), gl.rotation.y).add(gl.position);
+    for (const e of elemen) if (/laksamana/i.test(e.tags?.name || '') && e.tags.highway) {
+      const t = e.geometry.map(keMeter);
+      for (let k = 1; k < t.length; k++) {
+        const a = t[k - 1], b = t[k], dx = b.x - a.x, dz = b.z - a.z;
+        const f = THREE.MathUtils.clamp(((tengahGl.x - a.x) * dx + (tengahGl.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+        const qx = a.x + dx * f - tengahGl.x, qz = a.z + dz * f - tengahGl.z, d = Math.hypot(qx, qz);
+        if (d < min) { min = d; n = { x: qx / d, z: qz / d }; }
+      }
+    }
+    if (n) {
+      let beza = Math.atan2(n.z, -n.x) - gl.rotation.y;
+      beza = THREE.MathUtils.clamp(Math.atan2(Math.sin(beza), Math.cos(beza)), -0.6, 0.6);
+      const paksi = new THREE.Vector3(9, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), gl.rotation.y).add(gl.position);
+      gl.position.sub(paksi).applyAxisAngle(new THREE.Vector3(0, 1, 0), beza).add(paksi);
+      gl.rotation.y += beza;
+    }
+  }
   // buang bangunan biasa yang bertindih dengan galeri
   const sn = Math.sin(gr.rotation.y), kos = Math.cos(gr.rotation.y);
   for (const b of bangunan) {
@@ -545,23 +568,11 @@ export function binaDutchSquare(scene, elemen) {
     });
     w = { x: w.x + dekat.x - hujung.x, z: w.z + dekat.z - hujung.z, sudut };
   }
-  const arahTembok = w.sudut ?? Math.atan2(pusat.x - w.x, pusat.z - w.z);
-  const sinT = Math.sin(arahTembok), kosT = Math.cos(arahTembok);
-  const dunia = (o, x, z) => ({ x: o.x + kosT * x + sinT * z, z: o.z - sinT * x + kosT * z });
-  const maju = dunia(w, 0, 4);
-  w = { ...maju, sudut: arahTembok };
-  if (s) { // tembok penyambung dari hujung kiri ke bucu Stadthuys terdekat
-    const hujung = dunia(w, -11, 0);
-    const bucu = s.t.reduce((a, b) => jarak(b, hujung) < jarak(a, hujung) ? b : a);
-    const l = jarak(bucu, hujung);
-    if (l > 0.5 && l < 20)
-      letak(scene, kotak(l, 3, 0.8), MERAH, (bucu.x + hujung.x) / 2, 1.5, (bucu.z + hujung.z) / 2).rotation.y = -Math.atan2(hujung.z - bucu.z, hujung.x - bucu.x);
-  }
+  if (s && depan) w = binaBukit(scene, elemen, s, depan, { bahan, letak, kotak, papan, pokok, MERAH, PUTIH });
   const g = new THREE.Group();
   g.position.set(w.x, 0, w.z);
   g.rotation.y = w.sudut ?? Math.atan2(pusat.x - w.x, pusat.z - w.z);
   scene.add(g);
-  bukit(g);
   papan(g, 'SELAMAT DATANG\nBANDARAYA BERSEJARAH', 12, 2.6, 4.5, 4, 0.45, '#c41f1f', '#fffdf5');
   papan(g, 'MELAKA\n2027', 4, 2.6, -4, 4.3, 0.5, '#d2491a', '#ffe9a8');
   const bendera = tekstur(128, 80, x => {
