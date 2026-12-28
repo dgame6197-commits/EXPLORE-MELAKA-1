@@ -18,10 +18,31 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa9d4f0);
-scene.fog = new THREE.Fog(0xa9d4f0, 600, 1800);
-scene.add(new THREE.HemisphereLight(0xdcefff, 0x6b7a4a, 1.4));
-const matahari = new THREE.DirectionalLight(0xfff1d6, 2);
+// langit biru berawan
+function langit() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const g = c.getContext('2d'), warna = g.createLinearGradient(0, 0, 0, 256);
+  warna.addColorStop(0, '#2f86e0'); warna.addColorStop(1, '#cfe8fb');
+  g.fillStyle = warna; g.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 26; i++) {
+    const x = 40 + Math.random() * 944, y = 120 + Math.random() * 110;
+    for (let k = 0; k < 14; k++) {
+      const px = x + Math.random() * 70 - 35, py = y + Math.random() * 14 - 7, r = 8 + Math.random() * 14;
+      const awan = g.createRadialGradient(px, py, 0, px, py, r);
+      awan.addColorStop(0, '#ffffffcc'); awan.addColorStop(1, '#ffffff00');
+      g.fillStyle = awan; g.fillRect(px - r, py - r, r * 2, r * 2);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+scene.background = langit();
+scene.fog = new THREE.Fog(0xcfe8fb, 600, 1800);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xc2a58c, 2.3));
+const matahari = new THREE.DirectionalLight(0xfff4df, 2.2);
 matahari.position.set(200, 300, 100);
 matahari.castShadow = true;
 matahari.shadow.mapSize.set(2048, 2048);
