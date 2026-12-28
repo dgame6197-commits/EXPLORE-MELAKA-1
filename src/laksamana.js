@@ -21,12 +21,14 @@ export function binaLaksamana(scene, elemen) {
     senarai.push(o.matrix.clone());
   };
   let papanTanda = null;
+  const bucu = [];
 
   for (const e of elemen) {
     if (e.diganti || !e.tags?.building || !e.geometry) continue;
     const t = e.geometry.map(keMeter).slice(0, -1);
     if (t.length < 3 || !t.some(dekat)) continue;
     e.diganti = true;
+    bucu.push(...t);
     const didalam = (x, z) => t.reduce((d, p, i) => {
       const q = t[(i + 1) % t.length];
       return (p.z > z) !== (q.z > z) && x < (q.x - p.x) * (z - p.z) / (q.z - p.z) + p.x ? !d : d;
@@ -46,7 +48,7 @@ export function binaLaksamana(scene, elemen) {
         item(tiang, a.x + (b.x - a.x) * k / petak + nx * 0.3, 3.7, a.z + (b.z - a.z) * k / petak + nz * 0.3, sudut, 0.4, 7.4, 0.4);
       for (let k = 0; k < petak; k++) {
         const x = a.x + (b.x - a.x) * (k + 0.5) / petak + nx * 0.06, z = a.z + (b.z - a.z) * (k + 0.5) / petak + nz * 0.06;
-        item(cermin, x, 5.5, z, sudut, lebar - 0.7, 2.3, 0.1);
+        item(cermin, x, 5.5, z, sudut, lebar - 0.7, 2.3, 0.1); // tingkap putih atas
         item(pintu, x, 1.5, z, sudut, lebar - 1, 3, 0.1);
       }
       const jarakMula = Math.hypot(tx, tz);
@@ -54,11 +56,21 @@ export function binaLaksamana(scene, elemen) {
     });
   }
 
-  for (const [senarai, warna] of [[tiang, 0xc43a2c], [cermin, 0x26272b], [pintu, 0x3a241e], [lis, 0xe05a48]]) {
+  for (const [senarai, warna] of [[tiang, 0xc43a2c], [cermin, 0xf7f7f3], [pintu, 0x0e1014], [lis, 0xe05a48]]) {
     const m = new THREE.InstancedMesh(kotak(1, 1, 1), bahan(warna), senarai.length);
     senarai.forEach((x, i) => m.setMatrixAt(i, x));
     m.castShadow = true;
     scene.add(m);
+  }
+  // alih menara kelabu ke hujung deretan
+  const menara = scene.userData.menara;
+  if (menara && bucu.length) {
+    scene.updateMatrixWorld(true);
+    scene.attach(menara);
+    const asal = menara.position;
+    const q = bucu.reduce((a, b) => Math.hypot(b.x - asal.x, b.z - asal.z) < Math.hypot(a.x - asal.x, a.z - asal.z) ? b : a);
+    const d = Math.hypot(asal.x - q.x, asal.z - q.z) || 1;
+    menara.position.set(q.x + (asal.x - q.x) / d * 6.5, 9.5, q.z + (asal.z - q.z) / d * 6.5);
   }
   if (papanTanda) {
     const g = new THREE.Group();
