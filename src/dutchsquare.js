@@ -568,20 +568,6 @@ export function binaDutchSquare(scene, elemen) {
     });
     w = { x: w.x + dekat.x - hujung.x, z: w.z + dekat.z - hujung.z, sudut };
   }
-  if (s && depan) w = binaBukit(scene, elemen, s, depan, { bahan, letak, kotak, papan, pokok, MERAH, PUTIH });
-  const g = new THREE.Group();
-  g.position.set(w.x, 0, w.z);
-  g.rotation.y = w.sudut ?? Math.atan2(pusat.x - w.x, pusat.z - w.z);
-  scene.add(g);
-  papan(g, 'SELAMAT DATANG\nBANDARAYA BERSEJARAH', 12, 2.6, 4.5, 4, 0.45, '#c41f1f', '#fffdf5');
-  papan(g, 'MELAKA\n2027', 4, 2.6, -4, 4.3, 0.5, '#d2491a', '#ffe9a8');
-  const bendera = tekstur(128, 80, x => {
-    x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 80);
-    x.fillStyle = '#c8102e'; x.fillRect(0, 0, 128, 40);
-    x.fillStyle = '#10246b'; x.fillRect(0, 0, 64, 40);
-    x.fillStyle = '#ffd100'; x.font = '34px serif'; x.fillText('☪', 16, 32);
-  });
-  letak(g, new THREE.PlaneGeometry(4, 2.5), new THREE.MeshStandardMaterial({ map: bendera }), -8.8, 4.4, 0.5);
   const sudutMedan = [];
   const titikKawasan = [lama, menaraDi, w, depan?.position, gr.position, gl.position,
     ...[[10, 0], [-10, 0], [0, 10], [0, -10]].map(([x, z]) => ({ x: pusat.x + x, z: pusat.z + z }))].filter(Boolean);
