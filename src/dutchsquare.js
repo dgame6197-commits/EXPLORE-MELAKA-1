@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { keMeter } from './map.js';
 
-const MERAH = 0xa53a30, GEREJA = 0xb9574d, PUTIH = 0xf2ede3, ATAP = 0x8f3f2c;
+const MERAH = 0xd5372a, GEREJA = 0xdc4a3c, PUTIH = 0xfbf8f0, ATAP = 0xc75a32;
 const simpan = {};
-const bahan = w => simpan[w] ||= new THREE.MeshStandardMaterial({ color: w, roughness: 0.85 });
+const bahan = w => simpan[w] ||= new THREE.MeshStandardMaterial({ color: w, roughness: 0.85,
+  emissive: new THREE.Color(w).multiplyScalar(w === MERAH || w === GEREJA ? 0.16 : 0) });
 function letak(induk, geo, w, x, y, z) {
   const m = new THREE.Mesh(geo, typeof w === 'number' ? bahan(w) : w);
   m.position.set(x, y, z);
@@ -137,10 +138,13 @@ function taman(scene, p, r) {
 // turapan blok merah mengikut bentuk jalan sebenar
 function turapan(scene, elemen, pusat) {
   const map = tekstur(128, 128, g => {
+    g.fillStyle = '#c9beb4'; g.fillRect(0, 0, 128, 128);
     for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) {
-      g.fillStyle = y === 3 || y === 4 && x % 2 ? '#9c8f8a' : (x + y) % 3 ? '#a5615a' : '#945049';
-      g.fillRect(x * 32 + (y % 2) * 16, y * 16, 31, 15);
+      if (x < 4 && (y === 0 || y === 7)) continue;
+      g.fillStyle = (x + y) % 3 ? '#d0604c' : '#c25343';
+      g.fillRect(x * 32 + (y % 2) * 16, y * 16, 30, 14);
     }
+    g.fillStyle = '#c9beb4'; g.fillRect(0, 0, 8, 128);
   });
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   const pos = [], uv = [];
@@ -211,6 +215,50 @@ function tamanMini(scene, p) {
     for (const [dx, y, r] of [[-1, 2.6, 1.1], [1, 3.4, 1.2], [0, 4.5, 1.3]])
       letak(g, new THREE.IcosahedronGeometry(r, 2), 0x3f7a35, x + dx, y, 4).scale.y = 0.45;
   }
+}
+
+function bumbung(scene, t, tinggi, didalam) {
+  const luas = t.reduce((a, p, i) => { const q = t[(i + 1) % t.length]; return a + p.x * q.z - q.x * p.z; }, 0);
+  const arah = luas > 0 ? 1 : -1;
+  const normal = t.map((p, i) => {
+    const q = t[(i + 1) % t.length], l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    return { x: arah * (q.z - p.z) / l, z: -arah * (q.x - p.x) / l };
+  });
+  const anjak = d => t.map((p, i) => {
+    const a = normal[(i + t.length - 1) % t.length], b = normal[i], k = d / Math.max(0.35, 1 + a.x * b.x + a.z * b.z);
+    return { x: p.x + (a.x + b.x) * k, z: p.z + (a.z + b.z) * k };
+  });
+  let d = 4, dalamnya;
+  for (; d > 0.8; d -= 0.4) {
+    dalamnya = anjak(-d);
+    if (dalamnya.every((p, i) => {
+      const j = (i + 1) % t.length, q = dalamnya[j];
+      return didalam(p.x, p.z) && (q.x - p.x) * (t[j].x - t[i].x) + (q.z - p.z) * (t[j].z - t[i].z) > 0;
+    })) break;
+  }
+  dalamnya = anjak(-d);
+  const luar = anjak(0.7), atas = tinggi + d * 0.85;
+  const genting = tekstur(64, 64, g => {
+    g.fillStyle = '#c75a32'; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#9d3f22';
+    for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 4, 64);
+    g.fillRect(0, 60, 64, 4);
+  });
+  genting.wrapS = genting.wrapT = THREE.RepeatWrapping;
+  const pos = [], uv = [];
+  const titik = (p, y, u, v) => { pos.push(p.x, y, p.z); uv.push(u, v); };
+  luar.forEach((a, i) => {
+    const j = (i + 1) % t.length, b = luar[j], l = Math.hypot(b.x - a.x, b.z - a.z) / 1.6;
+    titik(a, tinggi - 0.2, 0, 0); titik(b, tinggi - 0.2, l, 0); titik(dalamnya[j], atas, l, 4);
+    titik(a, tinggi - 0.2, 0, 0); titik(dalamnya[j], atas, l, 4); titik(dalamnya[i], atas, 0, 4);
+  });
+  for (const f of THREE.ShapeUtils.triangulateShape(dalamnya.map(p => new THREE.Vector2(p.x, p.z)), []))
+    for (const i of f) titik(dalamnya[i], atas, dalamnya[i].x / 1.6, dalamnya[i].z / 1.6);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  letak(scene, geo, new THREE.MeshStandardMaterial({ map: genting, side: THREE.DoubleSide, roughness: 0.8 }), 0, 0, 0);
 }
 
 export function binaDutchSquare(scene, elemen) {
@@ -284,6 +332,7 @@ export function binaDutchSquare(scene, elemen) {
       const q = s.t[(i + 1) % s.t.length];
       return (p.z > z) !== (q.z > z) && x < (q.x - p.x) * (z - p.z) / (q.z - p.z) + p.x ? !d : d;
     }, false);
+    bumbung(scene, s.t, 8.5, didalam);
     s.t.forEach((p, i) => {
       const q = s.t[(i + 1) % s.t.length], l = jarak(p, q);
       if (l < 3.5) return;
@@ -299,6 +348,17 @@ export function binaDutchSquare(scene, elemen) {
   }
   const depan = s && diDinding(s, (g, l) => {
     stadthuys(g, Math.max(l, 14));
+    const x = Math.max(l, 14) / 2;
+    for (const hujung of [-x + 2.5, x - 4.5]) {
+      letak(g, kotak(5, 3.6, 0.7), MERAH, hujung, 10.2, -0.2);
+      letak(g, new THREE.CylinderGeometry(1.9, 1.9, 0.7, 24, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), MERAH, hujung, 12, -0.2);
+      letak(g, kotak(5.4, 0.3, 0.9), PUTIH, hujung, 11.9, -0.2);
+      letak(g, silinder(0.06, 0.12, 1.4, 6), 0x444444, hujung, 14.4, -0.2);
+    }
+    const ax = x - 4.5;
+    letak(g, silinder(1.9, 1.9, 8.8, 3).rotateZ(Math.PI / 2), ATAP, ax, 8.4, 1.4).scale.set(1, 0.55, 1);
+    for (let k = -4; k <= 4; k += 2) letak(g, silinder(0.18, 0.18, 5.3, 8), MERAH, ax + k * 0.95, 2.65, 2.4);
+    letak(g, kotak(8.4, 0.15, 0.1), 0x6b3a22, ax, 6, 2.75);
     [0xc8386a, 0x2a7ab8, 0xe0b020].forEach((w, i) => beca(g, 5 + i * 2, 5, w));
   });
 
@@ -390,13 +450,20 @@ export function binaDutchSquare(scene, elemen) {
     const q = { x: pusat.x + d * Math.cos(sudut + beza), z: pusat.z + d * Math.sin(sudut + beza) };
     if (jalan.every(p => jarak(p, q) > 5)) { w = q; break cari2; }
   }
+  if (depan) { // sambung tembok dari hujung kanan muka Stadthuys, jika tapaknya kosong
+    const sn = Math.sin(depan.rotation.y), kos = Math.cos(depan.rotation.y);
+    for (let x = 18; x <= 34; x += 4) {
+      const q = { x: depan.position.x + kos * x + sn, z: depan.position.z - sn * x + kos };
+      if (bangunan.every(b => jarak(b, q) > b.saiz / 2 + 4) && jalan.every(p => jarak(p, q) > 4)) { w = q; w.sudut = depan.rotation.y; break; }
+    }
+  }
   const g = new THREE.Group();
   g.position.set(w.x, 0, w.z);
-  g.rotation.y = Math.atan2(pusat.x - w.x, pusat.z - w.z);
+  g.rotation.y = w.sudut ?? Math.atan2(pusat.x - w.x, pusat.z - w.z);
   scene.add(g);
   letak(g, kotak(22, 3, 0.8), MERAH, 0, 1.5, 0);
   letak(g, kotak(22, 1, 2), 0x3f7a35, 0, 3.4, -0.8);
-  papan(g, 'SELAMAT DATANG\nBANDARAYA MELAKA', 11, 2.6, 4.5, 4, 0.45, '#c41f1f', '#fffdf5');
+  papan(g, 'SELAMAT DATANG\nBANDARAYA BERSEJARAH', 12, 2.6, 4.5, 4, 0.45, '#c41f1f', '#fffdf5');
   papan(g, 'MELAKA\n2027', 4, 2.6, -4, 4.3, 0.5, '#d2491a', '#ffe9a8');
   const bendera = tekstur(128, 80, x => {
     x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 80);
@@ -405,7 +472,8 @@ export function binaDutchSquare(scene, elemen) {
     x.fillStyle = '#ffd100'; x.font = '34px serif'; x.fillText('☪', 16, 32);
   });
   letak(g, new THREE.PlaneGeometry(4, 2.5), new THREE.MeshStandardMaterial({ map: bendera }), -8.8, 4.4, 0.5);
-  for (const x of [-9, 0, 9]) pokok(g, x, -5);
+  letak(g, silinder(5, 5, 22, 32).rotateZ(Math.PI / 2), 0x6fae3c, 0, 0.5, -5.5).scale.set(1, 0.62, 1);
+  for (const x of [-9, 0, 9]) pokok(g, x, -7);
 
   // lantai batu merah merangkumi gereja, air pancut, menara, bulatan dan Stadthuys
   const sudutMedan = [[pusat.r + 5, 0], [-pusat.r - 5, 0], [0, pusat.r + 5], [0, -pusat.r - 5]].map(([x, z]) => ({ x: pusat.x + x, z: pusat.z + z }));
