@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { keMeter } from './map.js';
 
-const LEBAR = { trunk: 14, primary: 12, secondary: 10, tertiary: 8, residential: 6, service: 4, footway: 2, path: 2, pedestrian: 5, steps: 2 };
+export const LEBAR = { trunk: 14, primary: 12, secondary: 10, tertiary: 8, residential: 6, service: 4, footway: 2, path: 2, pedestrian: 5, steps: 2 };
 
 // Segi tiga rata yang sentiasa menghadap ke atas
 function tri(senarai, a, b, c, y) {
@@ -87,6 +87,7 @@ export function binaBandar(scene, elemen) {
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: warna[nama], roughness: nama === 'air' ? 0.15 : 0.9 }));
     mesh.receiveShadow = true;
+    mesh.name = nama;
     scene.add(mesh);
   }
   return segmen;
