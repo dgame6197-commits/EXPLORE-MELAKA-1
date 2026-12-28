@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aras } from './bukit.js';
 
 const bahan = (color, metalness = 0.2, roughness = 0.4) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 function letak(induk, geo, mat, x, y, z) {
@@ -121,11 +122,11 @@ export function buatKenderaan({ scene, halang, camera, controls, mula, w, anggot
 
       const h = v.g.rotation.y - THREE.MathUtils.clamp(mx, -1, 1) * v.pusing * THREE.MathUtils.clamp(laju / 7, -1, 1) * dt;
       const x = p.x + Math.sin(h) * laju * dt, z = p.z + Math.cos(h) * laju * dt;
-      if (terhalang(v, x, z, h)) laju *= -0.25;
-      else { p.set(x, 0, z); v.g.rotation.y = h; }
+      if (terhalang(v, x, z, h) || aras(x, z) - p.y > 0.6) laju *= -0.25;
+      else { p.set(x, aras(x, z), z); v.g.rotation.y = h; }
       v.roda.forEach(r => r.rotation.x += laju * dt / r.position.y);
 
-      w.position.set(p.x, v.motor ? -0.02 : 0, p.z);
+      w.position.set(p.x, p.y + (v.motor ? -0.02 : 0), p.z);
       w.rotation.y = v.g.rotation.y;
       anggota.forEach((a, i) => a.rotation.x = i < 2 ? -1.25 : -1);
       meter.textContent = `${Math.round(Math.abs(laju) * 3.6)} km/j`;
@@ -134,8 +135,8 @@ export function buatKenderaan({ scene, halang, camera, controls, mula, w, anggot
       const dx = -Math.sin(v.g.rotation.y), dz = -Math.cos(v.g.rotation.y);
       let jauh = 2;
       while (jauh < 8 && !halang(p.x + dx * (jauh + 0.5), p.z + dz * (jauh + 0.5))) jauh += 0.5;
-      camera.position.lerp(new THREE.Vector3(p.x + dx * jauh, 3.2, p.z + dz * jauh), Math.min(1, dt * 6));
-      camera.lookAt(p.x, 1.2, p.z);
+      camera.position.lerp(new THREE.Vector3(p.x + dx * jauh, p.y + 3.2, p.z + dz * jauh), Math.min(1, dt * 6));
+      camera.lookAt(p.x, p.y + 1.2, p.z);
       controls.target.copy(p);
       return true;
     }
