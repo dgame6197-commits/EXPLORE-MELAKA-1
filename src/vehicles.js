@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { aras } from './bukit.js';
+import { pandu } from './pandu.js';
 
 const bahan = (color, metalness = 0.2, roughness = 0.4) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 function letak(induk, geo, mat, x, y, z) {
@@ -104,12 +105,15 @@ export function buatKenderaan({ scene, halang, camera, controls, mula, w, anggot
   addEventListener('blur', () => brek = false);
 
   return {
-    papar(aktif) { tampak = aktif; if (!aktif) { b.style.display = meter.style.display = 'none'; laju = 0; } },
+    papar(aktif) { tampak = pandu.tampak = aktif; if (!aktif) { b.style.display = meter.style.display = 'none'; laju = 0; } },
     kemaskini(dt, mx, my) {
       dekat = senarai.find(v => v.g.position.distanceTo(w.position) < 3.5) || null;
       b.style.display = naik || dekat ? 'block' : 'none';
       b.textContent = naik ? 'Turun' : `Naik ${dekat?.nama}`;
-      meter.style.display = naik ? 'block' : 'none';
+      meter.style.display = 'none';
+      pandu.naik = naik;
+      pandu.laju = laju;
+      if (tampak && pandu.butang && naik) b.style.bottom = '140px'; else b.style.bottom = '112px';
       w.visible = !naik || !!naik.motor;
       if (!naik) return false;
 
@@ -137,6 +141,13 @@ export function buatKenderaan({ scene, halang, camera, controls, mula, w, anggot
       while (jauh < 8 && !halang(p.x + dx * (jauh + 0.5), p.z + dz * (jauh + 0.5))) jauh += 0.5;
       camera.position.lerp(new THREE.Vector3(p.x + dx * jauh, p.y + 3.2, p.z + dz * jauh), Math.min(1, dt * 6));
       camera.lookAt(p.x, p.y + 1.2, p.z);
+      if (pandu.kokpit) {
+        const depanX = -dx, depanZ = -dz, t = p.y + (v.motor ? 1.55 : 1.3), undur = v.motor ? 0.1 : 0.25;
+        camera.position.set(p.x - depanX * undur, t, p.z - depanZ * undur);
+        camera.lookAt(p.x + depanX * 10, t - 0.6, p.z + depanZ * 10);
+        w.visible = false;
+      }
+      v.g.children.forEach(c => c.visible = !(pandu.kokpit && !v.motor && c.position.y > 1.1));
       controls.target.copy(p);
       return true;
     }
