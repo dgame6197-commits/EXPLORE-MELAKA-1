@@ -261,6 +261,33 @@ function bumbung(scene, t, tinggi, didalam) {
   letak(scene, geo, new THREE.MeshStandardMaterial({ map: genting, side: THREE.DoubleSide, roughness: 0.8 }), 0, 0, 0);
 }
 
+// tembok merah dan bukit yang melengkung ke belakang di hujung kanan
+function bukit(g) {
+  const R = 14, lengkok = r => Array.from({ length: 9 }, (_, i) => {
+    const a = i * Math.PI / 16;
+    return [11 + r * Math.sin(a), -R + r * Math.cos(a)];
+  });
+  const tembok = [[-11, 0], ...lengkok(R), [11 + R, -R - 22]];
+  tembok.slice(1).forEach(([x, z], i) => {
+    const [px, pz] = tembok[i], sudut = -Math.atan2(z - pz, x - px);
+    const panjang = Math.hypot(x - px, z - pz) + 0.3;
+    letak(g, kotak(panjang, 3, 0.8), MERAH, (x + px) / 2, 1.5, (z + pz) / 2).rotation.y = sudut;
+    letak(g, kotak(panjang, 0.25, 1), PUTIH, (x + px) / 2, 3.1, (z + pz) / 2).rotation.y = sudut;
+  });
+  const tanah = (titik, tinggi, warna) => {
+    const bentuk = new THREE.Shape(titik.map(([x, z]) => new THREE.Vector2(x, -z)));
+    letak(g, new THREE.ExtrudeGeometry(bentuk, { depth: tinggi, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.5, bevelSegments: 3 }).rotateX(-Math.PI / 2), warna, 0, 0, 0);
+  };
+  tanah([[-10.5, -1], ...lengkok(R - 1), [10 + R, -R - 21], [0, -R - 21], [-10.5, -13]], 2.6, 0x6fae3c);
+  tanah([[-8, -6], ...lengkok(R - 6), [5 + R, -R - 19], [2, -R - 19], [-8, -13]], 5, 0x5c9c34);
+  for (const [x, z] of [[-7, -10], [2, -9], [11, -10], [16, -16], [16, -26], [15, -34], [5, -22]]) {
+    const pk = new THREE.Group();
+    pk.position.y = 4.5;
+    g.add(pk);
+    pokok(pk, x, z);
+  }
+}
+
 export function binaDutchSquare(scene, elemen) {
   const bangunan = elemen.map((e, i) => [e, i]).filter(([e]) => e.tags?.building && e.geometry).map(([e, i]) => {
     const t = e.geometry.map(keMeter).slice(0, -1), xs = t.map(p => p.x), zs = t.map(p => p.z);
@@ -461,8 +488,7 @@ export function binaDutchSquare(scene, elemen) {
   g.position.set(w.x, 0, w.z);
   g.rotation.y = w.sudut ?? Math.atan2(pusat.x - w.x, pusat.z - w.z);
   scene.add(g);
-  letak(g, kotak(22, 3, 0.8), MERAH, 0, 1.5, 0);
-  letak(g, kotak(22, 1, 2), 0x3f7a35, 0, 3.4, -0.8);
+  bukit(g);
   papan(g, 'SELAMAT DATANG\nBANDARAYA BERSEJARAH', 12, 2.6, 4.5, 4, 0.45, '#c41f1f', '#fffdf5');
   papan(g, 'MELAKA\n2027', 4, 2.6, -4, 4.3, 0.5, '#d2491a', '#ffe9a8');
   const bendera = tekstur(128, 80, x => {
@@ -472,28 +498,4 @@ export function binaDutchSquare(scene, elemen) {
     x.fillStyle = '#ffd100'; x.font = '34px serif'; x.fillText('☪', 16, 32);
   });
   letak(g, new THREE.PlaneGeometry(4, 2.5), new THREE.MeshStandardMaterial({ map: bendera }), -8.8, 4.4, 0.5);
-  letak(g, silinder(5, 5, 22, 32).rotateZ(Math.PI / 2), 0x6fae3c, 0, 0.5, -5.5).scale.set(1, 0.62, 1);
-  for (const x of [-9, 0, 9]) pokok(g, x, -7);
-
-  // lantai batu merah merangkumi gereja, air pancut, menara, bulatan dan Stadthuys
-  const sudutMedan = [[pusat.r + 5, 0], [-pusat.r - 5, 0], [0, pusat.r + 5], [0, -pusat.r - 5]].map(([x, z]) => ({ x: pusat.x + x, z: pusat.z + z }));
-  for (const x of [-11, 11]) {
-    const hujung = new THREE.Vector3(x, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), gr.rotation.y).add(gr.position);
-    sudutMedan.push({ x: hujung.x, z: hujung.z });
-  }
-  for (const p of [lama, menaraDi, w, depan?.position].filter(Boolean))
-    for (const [x, z] of [[7, 0], [-7, 0], [0, 7], [0, -7]]) sudutMedan.push({ x: p.x + x, z: p.z + z });
-  sudutMedan.sort((a, b) => a.x - b.x || a.z - b.z);
-  const silang = (o, a, b) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
-  const separa = senarai => senarai.reduce((h, p) => {
-    while (h.length > 1 && silang(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
-    h.push(p);
-    return h;
-  }, []).slice(0, -1);
-  const hul = [...separa(sudutMedan), ...separa([...sudutMedan].reverse())];
-  const bentuk = new THREE.Shape(hul.map(p => new THREE.Vector2(p.x, -p.z)));
-  const lantai = new THREE.ShapeGeometry(bentuk).rotateX(-Math.PI / 2);
-  const posisi = lantai.attributes.position, uv = lantai.attributes.uv;
-  for (let i = 0; i < posisi.count; i++) uv.setXY(i, posisi.getX(i) / 3, posisi.getZ(i) / 3);
-  letak(scene, lantai, batu, 0, 0, 0).castShadow = false;
 }
