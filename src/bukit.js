@@ -20,7 +20,16 @@ const tinggiSetempat = p => {
   const landai = Math.min(jarakGaris(p, B, C), jarakGaris(p, C, D));
   return Math.min(7, 3 + Math.min(jarakGaris(p, A, B), jarakGaris(p, D, A)) * 0.3, landai * 0.3);
 };
-export function aras(x, z) {
+// Bukit St. Paul: tinggi 20 m, jejari 100 m, puncak rata (sama seperti game lama)
+export const BUKIT_PAUL = { ...keMeter({ lat: 2.192646, lon: 102.249614 }), r: 100, h: 20 };
+function arasPaul(x, z) {
+  const d = Math.hypot(x - BUKIT_PAUL.x, z - BUKIT_PAUL.z);
+  if (d >= BUKIT_PAUL.r) return 0;
+  const t = Math.min(1, (BUKIT_PAUL.r - d) / (BUKIT_PAUL.r - 25));
+  return BUKIT_PAUL.h * t * t * (3 - 2 * t);
+}
+export const aras = (x, z) => Math.max(arasMelaka(x, z), arasPaul(x, z));
+function arasMelaka(x, z) {
   if (!data) return 0;
   const dx = x - data.o.x, dz = z - data.o.z;
   return tinggiSetempat({ u: dx * data.kos - dz * data.sn, v: dx * data.sn + dz * data.kos });
