@@ -96,7 +96,7 @@ export function binaBandar(scene, elemen) {
       }
     }
   }
-  const warna = { air: 0x3d7f91, bangunan: 0xb9684a, laluan: 0xc9bda4, jalan: 0x3b3d40, garisan: 0xf1eee4 };
+  const warna = { air: 0x4a6f68, bangunan: 0xb9684a, laluan: 0xb9a48c, jalan: 0x3b3d40, garisan: 0xf1eee4 };
   for (const [nama, data] of Object.entries(lapisan)) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(ikutBukit(data), 3));
