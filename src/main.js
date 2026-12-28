@@ -21,31 +21,36 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-// langit biru berawan
+// langit kecerunan lembut seperti game lama
 function langit() {
   const c = document.createElement('canvas');
-  c.width = 1024; c.height = 512;
-  const g = c.getContext('2d'), warna = g.createLinearGradient(0, 0, 0, 256);
-  warna.addColorStop(0, '#2f86e0'); warna.addColorStop(1, '#cfe8fb');
-  g.fillStyle = warna; g.fillRect(0, 0, 1024, 512);
-  for (let i = 0; i < 26; i++) {
-    const x = 40 + Math.random() * 944, y = 120 + Math.random() * 110;
-    for (let k = 0; k < 14; k++) {
-      const px = x + Math.random() * 70 - 35, py = y + Math.random() * 14 - 7, r = 8 + Math.random() * 14;
-      const awan = g.createRadialGradient(px, py, 0, px, py, r);
-      awan.addColorStop(0, '#ffffffcc'); awan.addColorStop(1, '#ffffff00');
-      g.fillStyle = awan; g.fillRect(px - r, py - r, r * 2, r * 2);
-    }
-  }
+  c.width = 4; c.height = 256;
+  const g = c.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#3f74b8'); grad.addColorStop(0.3, '#79a8d6'); grad.addColorStop(0.5, '#c9dbe8'); grad.addColorStop(1, '#c4d6e4');
+  g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c);
   t.mapping = THREE.EquirectangularReflectionMapping;
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
 scene.background = langit();
-scene.fog = new THREE.Fog(0xcfe8fb, 600, 1800);
-scene.add(new THREE.HemisphereLight(0xffffff, 0xc2a58c, 2.3));
-const matahari = new THREE.DirectionalLight(0xfff4df, 2.2);
+// awan 3D
+const gumpal = new THREE.IcosahedronGeometry(1, 2);
+const putih = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.55, depthWrite: false });
+for (let i = 0; i < 20; i++) {
+  const sudut = i * 2.4, jauh = 450 + (i % 5) * 120;
+  for (let k = 0; k < 5; k++) {
+    const r = 30 - Math.abs(k - 2) * 8, m = new THREE.Mesh(gumpal, putih);
+    m.position.set(Math.cos(sudut) * jauh - (k - 2) * 26 * Math.sin(sudut), 170 + (i % 4) * 40 + r * 0.3, Math.sin(sudut) * jauh + (k - 2) * 26 * Math.cos(sudut));
+    m.scale.set(r * 1.4, r * 0.4, r * 1.4);
+    scene.add(m);
+  }
+}
+scene.fog = new THREE.Fog(0xc4d6e4, 250, 1100);
+scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6b6450, 1.6));
+const matahari = new THREE.DirectionalLight(0xffedcc, 2.6);
 matahari.position.set(200, 300, 100);
 matahari.castShadow = true;
 matahari.shadow.mapSize.set(2048, 2048);
@@ -54,7 +59,7 @@ matahari.shadow.bias = -0.001;
 matahari.shadow.normalBias = 0.5;
 scene.add(matahari, matahari.target);
 
-const tanah = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x7f9a5a, roughness: 1 }));
+const tanah = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x657f48, roughness: 1 }));
 tanah.rotation.x = -Math.PI / 2;
 tanah.position.y = -0.3;
 tanah.receiveShadow = true;
@@ -112,6 +117,6 @@ renderer.setAnimationLoop(() => {
   mini?.(dt, controls.target, camera, sasaran, berjalan);
   // bayang mengikut kawasan yang sedang dilihat
   matahari.target.position.copy(controls.target);
-  matahari.position.copy(controls.target).add(new THREE.Vector3(200, 300, 100));
+  matahari.position.copy(controls.target).add(new THREE.Vector3(-214, 185, 100));
   if (lukis) lukis(); else renderer.render(scene, camera);
 });
