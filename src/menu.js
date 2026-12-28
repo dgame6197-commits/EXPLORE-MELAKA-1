@@ -1,14 +1,15 @@
 import * as THREE from 'three';
+import { tambahKesan } from './kesan.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const PRESET = {
-  LOW: { bayang: 0, tekstur: 1, jarak: 500, aa: false, ao: false, skala: 0.75 },
-  MEDIUM: { bayang: 1024, tekstur: 2, jarak: 900, aa: false, ao: false, skala: 1 },
-  HIGH: { bayang: 2048, tekstur: 4, jarak: 1500, aa: true, ao: false, skala: 1.25 },
-  ULTRA: { bayang: 4096, tekstur: 16, jarak: 2500, aa: true, ao: true, skala: 1.5 }
+  LOW: { kesan: false, bayang: 0, tekstur: 1, jarak: 500, aa: false, ao: false, skala: 0.75 },
+  MEDIUM: { kesan: true, bayang: 1024, tekstur: 2, jarak: 900, aa: false, ao: false, skala: 1 },
+  HIGH: { kesan: true, bayang: 2048, tekstur: 4, jarak: 1500, aa: true, ao: false, skala: 1.25 },
+  ULTRA: { kesan: true, bayang: 4096, tekstur: 16, jarak: 2500, aa: true, ao: true, skala: 1.5 }
 };
 const ASAL = { depan: 'KeyW', belakang: 'KeyS', kiri: 'KeyA', kanan: 'KeyD', lompat: 'Space', lari: 'ShiftLeft', interaksi: 'KeyE' };
 const sentuh = matchMedia('(pointer: coarse)').matches;
@@ -20,7 +21,7 @@ const simpan = () => { try { localStorage.setItem('melaka-tetapan', JSON.stringi
 export const keadaan = { pause: false };
 
 export function buatMenu({ renderer, scene, camera, matahari, pemain }) {
-  let composer = null, menunggu = null;
+  let composer = null, menunggu = null, kemas = null;
   function grafik() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * tetapan.skala);
     renderer.setSize(innerWidth, innerHeight);
@@ -41,10 +42,12 @@ export function buatMenu({ renderer, scene, camera, matahari, pemain }) {
     });
     composer?.dispose();
     composer = null;
-    if (tetapan.ao) {
+    kemas = null;
+    if (tetapan.ao || tetapan.kesan) {
       composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
-      composer.addPass(new GTAOPass(scene, camera, innerWidth, innerHeight));
+      if (tetapan.ao) composer.addPass(new GTAOPass(scene, camera, innerWidth, innerHeight));
+      if (tetapan.kesan) kemas = tambahKesan(composer, camera, matahari);
       composer.addPass(new OutputPass());
     }
   }
@@ -123,6 +126,7 @@ export function buatMenu({ renderer, scene, camera, matahari, pemain }) {
       tambah(`Texture Quality: ${tetapan.tekstur}x`, () => ubah('tekstur', pusing('tekstur', [1, 2, 4, 16])));
       tambah(`View Distance: ${tetapan.jarak} m`, () => ubah('jarak', pusing('jarak', [500, 900, 1500, 2500])));
       tambah(`Resolution Scale: ${tetapan.skala}`, () => ubah('skala', pusing('skala', [0.75, 1, 1.25, 1.5])));
+      tambah(`Kesan Sinematik: ${tetapan.kesan ? 'ON' : 'OFF'}`, () => ubah('kesan', !tetapan.kesan));
       tambah(`Ambient Occlusion: ${tetapan.ao ? 'ON' : 'OFF'}`, () => ubah('ao', !tetapan.ao));
       tambah(`Anti-Aliasing: ${tetapan.aa ? 'ON' : 'OFF'} (muat semula)`, () => { tetapan.aa = !tetapan.aa; simpan(); simpanGame(); location.reload(); });
     }
@@ -163,5 +167,5 @@ export function buatMenu({ renderer, scene, camera, matahari, pemain }) {
 
   grafik();
   addEventListener('resize', grafik);
-  return () => composer ? composer.render() : renderer.render(scene, camera);
+  return () => composer ? (kemas?.(), composer.render()) : renderer.render(scene, camera);
 }
