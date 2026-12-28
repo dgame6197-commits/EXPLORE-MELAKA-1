@@ -8,6 +8,7 @@ import { buatMisi } from './missions.js';
 import { buatMinimap } from './minimap.js';
 import { binaDutchSquare } from './dutchsquare.js';
 import { binaLaksamana } from './laksamana.js';
+import { binaWarisan } from './warisan.js';
 import { buatMenu, tetapan, keadaan } from './menu.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: tetapan.aa, powerPreference: 'high-performance' });
@@ -70,7 +71,7 @@ controls.keyPanSpeed = 30;
 
 const paparan = document.getElementById('jalan');
 let segmen = [];
-let pemain, misi, mini, lukis;
+let pemain, misi, mini, lukis, warisan;
 const jam = new THREE.Clock();
 
 function jarak(p, [a, b]) {
@@ -91,7 +92,7 @@ setInterval(() => {
 
 window.muat?.(30, 'Memuat turun peta…');
 muatPeta()
-  .then(async elemen => { window.muat?.(70, 'Membina bandar 3D…'); await new Promise(r => setTimeout(r, 50)); segmen = binaBandar(scene, elemen); binaDutchSquare(scene, elemen); binaLaksamana(scene, elemen); binaBangunan(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); lukis = buatMenu({ renderer, scene, camera, matahari, pemain }); paparan.textContent = 'Bandaraya Melaka'; window.muat?.(100, 'Siap'); })
+  .then(async elemen => { window.muat?.(70, 'Membina bandar 3D…'); await new Promise(r => setTimeout(r, 50)); segmen = binaBandar(scene, elemen); warisan = binaWarisan(scene, elemen); binaDutchSquare(scene, elemen); binaLaksamana(scene, elemen); binaBangunan(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); lukis = buatMenu({ renderer, scene, camera, matahari, pemain }); paparan.textContent = 'Bandaraya Melaka'; window.muat?.(100, 'Siap'); })
   .catch(e => { window.gagal?.(e.message); paparan.textContent = `${e.message}. Tunggu seminit, kemudian muat semula halaman.`; });
 
 addEventListener('resize', () => {
@@ -103,6 +104,7 @@ addEventListener('resize', () => {
 renderer.setAnimationLoop(() => {
   const dt = Math.min(jam.getDelta(), 0.05);
   if (keadaan.pause) return lukis();
+  warisan?.(dt);
   const berjalan = pemain?.(dt);
   if (!berjalan) controls.update();
   const sasaran = misi?.(dt, controls.target, camera, berjalan);
