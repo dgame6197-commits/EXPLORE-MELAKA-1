@@ -477,12 +477,16 @@ export function binaDutchSquare(scene, elemen) {
     const q = { x: pusat.x + d * Math.cos(sudut + beza), z: pusat.z + d * Math.sin(sudut + beza) };
     if (jalan.every(p => jarak(p, q) > 5)) { w = q; break cari2; }
   }
-  if (depan) { // sambung tembok dari hujung kanan muka Stadthuys, jika tapaknya kosong
-    const sn = Math.sin(depan.rotation.y), kos = Math.cos(depan.rotation.y);
-    for (let x = 18; x <= 34; x += 4) {
-      const q = { x: depan.position.x + kos * x + sn, z: depan.position.z - sn * x + kos };
-      if (bangunan.every(b => jarak(b, q) > b.saiz / 2 + 4) && jalan.every(p => jarak(p, q) > 4)) { w = q; w.sudut = depan.rotation.y; break; }
-    }
+  if (s && depan) { // cantumkan hujung kiri tembok terus pada dinding Stadthuys
+    const sudut = depan.rotation.y, sn = Math.sin(sudut), kos = Math.cos(sudut);
+    const setempat = s.t.map(p => {
+      const dx = p.x - depan.position.x, dz = p.z - depan.position.z;
+      return { u: dx * kos - dz * sn, v: dx * sn + dz * kos };
+    });
+    const uMaks = Math.max(...setempat.map(p => p.u));
+    const v = Math.max(...setempat.filter(p => p.u > uMaks - 3).map(p => p.v));
+    const u = uMaks + 10.6; // tembok bermula di x = -11, jadi bertindih 0.4 m
+    w = { x: depan.position.x + kos * u + sn * v, z: depan.position.z - sn * u + kos * v, sudut };
   }
   const g = new THREE.Group();
   g.position.set(w.x, 0, w.z);
