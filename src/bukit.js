@@ -39,37 +39,41 @@ function arasMelaka(x, z) {
 }
 
 export function binaBukit(scene, elemen, s, depan, alat) {
-  const { bahan, letak, kotak, papan, pokok, MERAH, PUTIH } = alat;
-  const sudut = depan.rotation.y, sn = Math.sin(sudut), kos = Math.cos(sudut), o = depan.position;
-  const setempat = p => ({ u: (p.x - o.x) * kos - (p.z - o.z) * sn, v: (p.x - o.x) * sn + (p.z - o.z) * kos });
-  const dunia = (u, v) => ({ x: o.x + kos * u + sn * v, z: o.z - sn * u + kos * v });
-  const sisi = s.t.map(setempat);
-  const u0 = Math.max(...sisi.map(p => p.u));
-  const vD = Math.max(...sisi.filter(p => p.u > u0 - 3).map(p => p.v));
-  // hujung kanan: simpang jalan
-  const bil = new Map();
-  for (const e of elemen) if (e.tags?.highway && e.geometry) e.nodes.forEach((n, i) => {
-    const t = bil.get(n) || { n: 0, p: setempat(keMeter(e.geometry[i])) };
+  const { bahan, letak, kotak, papan, pokok, MERAH, PUTIH, pusat } = alat;
+  const setempat = p => ({ u: p.x, v: p.z });
+  const dunia = (u, v) => ({ x: u, z: v });
+  const jarak = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const nod = new Map();
+  for (const e of elemen) if (e.tags?.highway && e.geometry && !/foot|path|steps|pedestrian/.test(e.tags.highway)) e.nodes.forEach((n, i) => {
+    const t = nod.get(n) || { n: 0, kota: false, ...keMeter(e.geometry[i]) };
     t.n += i === 0 || i === e.nodes.length - 1 ? 1 : 2;
-    bil.set(n, t);
+    t.kota ||= /jalan kota/i.test(e.tags.name || '');
+    nod.set(n, t);
   });
-  const simpang = [...bil.values()].filter(t => t.n >= 3 && t.p.u > u0 + 30 && t.p.u < u0 + 90 && Math.abs(t.p.v - vD) < 25)
-    .sort((a, b) => Math.abs(a.p.u - u0 - 55) - Math.abs(b.p.u - u0 - 55))[0];
-  const uH = simpang ? simpang.p.u : u0 + 55;
-  // sempadan depan melengkung mengikut garisan merah, dari Stadthuys ke simpang
-  const depanLengkung = Array.from({ length: 9 }, (_, i) => {
-    const f = i / 8;
-    return { u: u0 + (uH - u0) * f, v: vD + Math.sin(Math.PI * Math.min(1, f * 1.4)) * 7 * (1 - f * 0.5) };
+  const skor = t => Math.abs(jarak(t, pusat) - 65) - (t.kota ? 30 : 0);
+  const F = [...nod.values()].filter(t => t.n >= 3 && jarak(t, pusat) > 35 && jarak(t, pusat) < 120).sort((a, b) => skor(a) - skor(b))[0];
+  if (!F) return;
+  const l = jarak(F, pusat), ax = (F.x - pusat.x) / l, az = (F.z - pusat.z) / l;
+  const Q = { x: pusat.x + ax * (pusat.r + 8), z: pusat.z + az * (pusat.r + 8) };
+  const terdekat = p => s.t.reduce((a, b) => jarak(b, p) < jarak(a, p) ? b : a);
+  const S = terdekat(Q), T = terdekat(F);
+  // lengkung depan: membonjol menjauhi Stadthuys
+  let nx = -az, nz = ax;
+  if ((S.x - pusat.x) * nx + (S.z - pusat.z) * nz > 0) { nx = -nx; nz = -nz; }
+  const K = { x: (Q.x + F.x) / 2 + nx * 14, z: (Q.z + F.z) / 2 + nz * 14 };
+  const lengkung = Array.from({ length: 9 }, (_, i) => {
+    const f = i / 8, g = 1 - f;
+    return { u: g * g * Q.x + 2 * g * f * K.x + f * f * F.x, v: g * g * Q.z + 2 * g * f * K.z + f * f * F.z };
   });
+  const depanLengkung = [setempat(S), ...lengkung];
+  const P = [...depanLengkung, setempat(T)];
+  const tengah = { u: P.reduce((a, p) => a + p.u, 0) / P.length, v: P.reduce((a, p) => a + p.v, 0) / P.length };
   const paul = setempat(BUKIT_PAUL);
-  const tengah = { u: u0 + 18, v: vD - 16 };
-  data = { o: { x: o.x, z: o.z }, sn, kos, depan: depanLengkung, masuk: [], rabung: [tengah, paul],
-    P: [...depanLengkung, { u: u0 + 26, v: vD - 36 }, { u: u0, v: vD - 32 }] };
-  // cari tempat jalan menembusi tembok supaya tanah dilandaikan di situ
+  data = { o: { x: 0, z: 0 }, sn: 0, kos: 1, depan: depanLengkung, masuk: [], rabung: [tengah, paul], P };
   for (const e of elemen) {
     if (!e.tags?.highway || !e.geometry || /foot|path|steps|pedestrian/.test(e.tags.highway)) continue;
     const t = e.geometry.map(g => setempat(keMeter(g)));
-    for (let i = 1; i < t.length; i++) for (let k = 1; k < depanLengkung.length; k++) {
+    for (let i = 1; i < t.length; i++) for (let k = 2; k < depanLengkung.length; k++) {
       const a = t[i - 1], b = t[i], c = depanLengkung[k - 1], d = depanLengkung[k];
       const det = (b.u - a.u) * (d.v - c.v) - (b.v - a.v) * (d.u - c.u);
       if (!det) continue;
@@ -120,33 +124,37 @@ export function binaBukit(scene, elemen, s, depan, alat) {
   }
   rata(tar, 0x45474a);
 
-  // tembok merah melengkung dan tembok sisi; terbuka di tempat jalan masuk
-  const tepi = [data.P[data.P.length - 1], ...depanLengkung];
-  for (let i = 1; i < tepi.length - 1; i++) { // ruas terakhir menurun ke simpang
-    const p = dunia(tepi[i - 1].u, tepi[i - 1].v), q = dunia(tepi[i].u, tepi[i].v);
-    const l = Math.hypot(q.x - p.x, q.z - p.z), bil = Math.ceil(l / 2), arahT = -Math.atan2(q.z - p.z, q.x - p.x);
+  // tembok merah dari penjuru Stadthuys mengikut lengkung
+  for (let i = 1; i < depanLengkung.length - 1; i++) {
+    const p = dunia(depanLengkung[i - 1].u, depanLengkung[i - 1].v), q = dunia(depanLengkung[i].u, depanLengkung[i].v);
+    const lj = jarak(p, q), bil = Math.ceil(lj / 2), arahT = -Math.atan2(q.z - p.z, q.x - p.x);
     for (let k = 0; k < bil; k++) {
-      const f = (k + 0.5) / bil, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f, c = setempat({ x, z });
-      if (data.masuk.some(m => Math.hypot(c.u - m.u, c.v - m.v) < 6)) continue;
-      letak(scene, kotak(l / bil + 0.15, 3, 0.8), MERAH, x, 1.5, z).rotation.y = arahT;
-      letak(scene, kotak(l / bil + 0.15, 0.25, 1), PUTIH, x, 3.1, z).rotation.y = arahT;
+      const f = (k + 0.5) / bil, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f;
+      if (data.masuk.some(m => Math.hypot(x - m.u, z - m.v) < 6)) continue;
+      letak(scene, kotak(lj / bil + 0.15, 3, 0.8), MERAH, x, 1.5, z).rotation.y = arahT;
+      letak(scene, kotak(lj / bil + 0.15, 0.25, 1), PUTIH, x, 3.1, z).rotation.y = arahT;
     }
   }
-  const m1 = depanLengkung[2], m2 = depanLengkung[5];
-  const pa = dunia(m1.u, m1.v), pb = dunia(m2.u, m2.v), arahP = Math.atan2(-(pb.z - pa.z), pb.x - pa.x);
+  // papan di tengah lengkung, menghadap ke luar
+  const pa = lengkung[2], pb = lengkung[5];
+  const mx = (pa.u + pb.u) / 2, mz = (pa.v + pb.v) / 2;
+  let px = -(pb.v - pa.v), pz = pb.u - pa.u;
+  const pl = Math.hypot(px, pz) || 1;
+  px /= pl; pz /= pl;
+  if ((mx - tengah.u) * px + (mz - tengah.v) * pz < 0) { px = -px; pz = -pz; }
   const papanG = new THREE.Group();
-  papanG.position.set((pa.x + pb.x) / 2, 0, (pa.z + pb.z) / 2);
-  papanG.rotation.y = arahP;
+  papanG.position.set(mx, 0, mz);
+  papanG.rotation.y = Math.atan2(px, pz);
   scene.add(papanG);
-  papan(papanG, '✿ SELAMAT DATANG BANDARAYA MELAKA ✿', 17, 1.6, 0, 2.5, 1.3, '#c41f1f', '#fffdf5');
-  for (let i = 0; i < 9; i++) {
-    const c = dunia(u0 + 5 + (i % 5) * 7, vD - 7 - Math.floor(i / 5) * 10), y = aras(c.x, c.z);
-    if (!y || data.masuk.some(m => Math.hypot(u0 + 5 + (i % 5) * 7 - m.u, vD - 7 - Math.floor(i / 5) * 10 - m.v) < 8)) continue;
+  const bonjol = Math.max(...lengkung.slice(2, 6).map(p => (p.u - mx) * px + (p.v - mz) * pz), 0);
+  papan(papanG, '✿ SELAMAT DATANG BANDARAYA MELAKA ✿', Math.min(18, Math.hypot(pb.u - pa.u, pb.v - pa.v)), 1.7, 0, 2.4, bonjol + 0.7, '#c41f1f', '#fffdf5');
+  for (const sudutP of P) for (const f of [0.3, 0.6]) {
+    const x = tengah.u + (sudutP.u - tengah.u) * f, z = tengah.v + (sudutP.v - tengah.v) * f;
+    if (!didalam({ u: x, v: z }) || data.masuk.some(m => Math.hypot(x - m.u, z - m.v) < 7)) continue;
     const g = new THREE.Group();
-    g.position.set(c.x, y, c.z);
+    g.position.set(x, aras(x, z), z);
+    g.scale.setScalar(0.7);
     scene.add(g);
     pokok(g, 0, 0);
   }
-  const w = dunia(u0 + 16, vD);
-  return { x: w.x, z: w.z, sudut };
 }
