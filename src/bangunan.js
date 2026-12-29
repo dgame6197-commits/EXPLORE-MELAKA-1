@@ -16,6 +16,10 @@ function teksturTingkap() {
   g.fillStyle = '#6b4a35'; g.fillRect(34, 28, 60, 76);
   g.fillStyle = '#34505e'; g.fillRect(40, 34, 48, 64);
   g.fillStyle = '#e9e2d2'; g.fillRect(62, 34, 4, 64); g.fillRect(40, 62, 48, 4);
+  g.fillStyle = '#4f7d6a'; g.fillRect(18, 28, 15, 76); g.fillRect(95, 28, 15, 76);
+  g.fillStyle = '#355a4c'; for (let y = 34; y < 100; y += 8) { g.fillRect(19, y, 13, 3); g.fillRect(96, y, 13, 3); }
+  g.fillStyle = '#f7f2e6'; g.fillRect(28, 18, 72, 10); g.fillRect(26, 104, 76, 7);
+  g.fillStyle = '#00000030'; g.fillRect(28, 111, 76, 5);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -36,6 +40,11 @@ function mesh(pos, col, uv, map) {
 
 function binaRumah(scene, elemen) {
   const d = { p: [], c: [], u: [] }, a = { p: [], c: [] }, kotak = [];
+  const hias = [], o = new THREE.Object3D();
+  const tambahHias = (x, y, z, sudut, l, t, p, warna) => {
+    o.position.set(x, y, z); o.rotation.set(0, sudut, 0); o.scale.set(l, t, p); o.updateMatrix();
+    hias.push([o.matrix.clone(), warna]);
+  };
   const tambah = (o, v, warna) => { o.p.push(...v); o.c.push(warna.r, warna.g, warna.b); };
   elemen.forEach((e, n) => {
     const tag = e.tags || {};
@@ -52,7 +61,16 @@ function binaRumah(scene, elemen) {
     let u = 0;
     t.forEach((p, i) => {
       const q = t[(i + 1) % t.length];
-      const w = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.z - p.z) / 3));
+      const lebar = Math.hypot(q.x - p.x, q.z - p.z), w = Math.max(1, Math.round(lebar / 3));
+      const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, sudut = -Math.atan2(q.z - p.z, q.x - p.x);
+      for (let k = 1; k < tingkat; k++) tambahHias(mx, asas + k * 3.2, mz, sudut, lebar, 0.18, 0.35, 0xf3efe4); // jalur tingkat
+      tambahHias(mx, asas + h, mz, sudut, lebar + 0.3, 0.3, 0.9, 0xe6ddcb); // cucur atap
+      tambahHias(p.x, asas + h / 2, p.z, sudut, 0.45, h, 0.45, 0xf3efe4); // tiang penjuru
+      if (lebar > 4 && !matchMedia('(pointer: coarse)').matches) for (let k = 0; k < w; k += 2) {
+        const f = (k + 0.5) / w, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f;
+        tambahHias(x, asas + 1.15, z, sudut, 1.2, 2.3, 0.2, 0x5a3a28); // pintu
+        tambahHias(x, asas + 2.65, z, sudut, 2.1, 0.12, 1.3, [0xa4492f, 0x2f6b62, 0xc08a2e][n % 3]); // bumbung kecil
+      }
       const v = [[p, 0, u], [q, 0, u + w], [q, h, u + w], [p, 0, u], [q, h, u + w], [p, h, u]];
       for (const [s, y, uu] of v) { tambah(d, [s.x, y + asas, s.z], warna); d.u.push(uu, y / 3.2); }
     });
@@ -70,6 +88,10 @@ function binaRumah(scene, elemen) {
     }
   });
   scene.add(mesh(d.p, d.c, d.u, teksturTingkap()), mesh(a.p, a.c));
+  const butiran = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), hias.length);
+  const warnaH = new THREE.Color();
+  hias.forEach(([m, w], i) => { butiran.setMatrixAt(i, m); butiran.setColorAt(i, warnaH.set(w)); });
+  scene.add(butiran);
   return kotak;
 }
 
