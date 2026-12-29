@@ -45,6 +45,7 @@ export function sediaPeta(elemen) {
   // anjak bucu bangunan yang termakan jalan ke tepi jalan
   for (const e of elemen) {
     if (!e.tags?.building || !e.geometry) continue;
+    e.asal = e.geometry.map(keMeter);
     for (const g of e.geometry) {
       const p = keMeter(g), asal = { ...p };
       const x = Math.floor(p.x / 30), z = Math.floor(p.z / 30);
