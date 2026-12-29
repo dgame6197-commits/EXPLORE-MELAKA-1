@@ -568,6 +568,7 @@ export function binaDutchSquare(scene, elemen) {
     });
     w = { x: w.x + dekat.x - hujung.x, z: w.z + dekat.z - hujung.z, sudut };
   }
+  if (s && depan) binaBukit(scene, elemen, s, depan, { bahan, letak, kotak, papan, pokok, MERAH, PUTIH });
   const sudutMedan = [];
   const titikKawasan = [lama, menaraDi, w, depan?.position, gr.position, gl.position,
     ...[[10, 0], [-10, 0], [0, 10], [0, -10]].map(([x, z]) => ({ x: pusat.x + x, z: pusat.z + z }))].filter(Boolean);
