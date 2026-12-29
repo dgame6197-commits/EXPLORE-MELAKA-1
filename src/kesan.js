@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { keMeter } from './map.js';
+import { keMeter, BANDARAYA } from './map.js';
 import { aras, BUKIT_PAUL } from './bukit.js';
 
 function kanvas(lukis, srgb) {
@@ -67,7 +67,7 @@ function hiasan(scene, elemen) {
       }
     }
   }
-  const rumput = Array.from({ length: 2500 }, () => {
+  const rumput = Array.from({ length: BANDARAYA ? 2500 : 0 }, () => {
     const a = Math.random() * 6.283, d = 24 + Math.random() * 72;
     const x = BUKIT_PAUL.x + Math.cos(a) * d, z = BUKIT_PAUL.z + Math.sin(a) * d;
     return [x, aras(x, z) + 0.2, z, 0.6 + Math.random()];
