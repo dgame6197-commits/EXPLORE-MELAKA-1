@@ -140,13 +140,13 @@ function taman(scene, p, r) {
 // turapan blok merah mengikut bentuk jalan sebenar
 function turapan(scene, elemen, pusat) {
   const map = tekstur(128, 128, g => {
-    g.fillStyle = '#c9beb4'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#c25545'; g.fillRect(0, 0, 128, 128);
     for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) {
       if (x < 4 && (y === 0 || y === 7)) continue;
       g.fillStyle = (x + y) % 3 ? '#d0604c' : '#c25343';
       g.fillRect(x * 32 + (y % 2) * 16, y * 16, 30, 14);
     }
-    g.fillStyle = '#c9beb4'; g.fillRect(0, 0, 8, 128);
+    g.fillStyle = '#c25545'; g.fillRect(0, 0, 8, 128);
   });
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   const pos = [], uv = [], diturap = [];
