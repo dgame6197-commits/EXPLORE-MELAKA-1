@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { keMeter } from './map.js';
+import { keMeter, BANDARAYA } from './map.js';
 
 export function buatMinimap(scene, elemen) {
   // rangkaian jalan untuk mencari laluan
@@ -40,7 +40,7 @@ export function buatMinimap(scene, elemen) {
 
   const sungai = elemen.filter(e => e.tags?.waterway === 'river' && e.geometry).map(e => e.geometry.map(keMeter));
   const mercu = [[2.193974, 102.249156], [2.194338, 102.249455], [2.192646, 102.249614], [2.191880, 102.250238], [2.190984, 102.247258]]
-    .map(([lat, lon]) => keMeter({ lat, lon }));
+    .filter(() => BANDARAYA).map(([lat, lon]) => keMeter({ lat, lon }));
   const c = document.createElement('canvas');
   c.width = c.height = 600;
   document.body.appendChild(c);
