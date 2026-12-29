@@ -14,7 +14,7 @@ const SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'
 ];
-const KUNCI = BANDARAYA ? 'melaka-v2' : `melaka-v1-${ID}`;
+const KUNCI = BANDARAYA ? 'melaka-v3' : `melaka-v1-${ID}`;
 
 // Tukar latitud/longitud kepada meter dalam dunia 3D
 export function keMeter({ lat, lon }) {
