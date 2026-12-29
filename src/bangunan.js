@@ -2,36 +2,54 @@ import * as THREE from 'three';
 import { keMeter } from './map.js';
 import { aras } from './bukit.js';
 
-const DINDING = [0xf3ead8, 0xe8c9a0, 0xcfe0d6, 0xf0d5cc, 0xd9dde6, 0xf6f4ee];
-const BUMBUNG = [0xa4492f, 0x8f3f2c, 0xb35a3a, 0x77787a];
+// Gaya kedai lama Melaka: kaki lima berpintu gerbang, tingkap kayu berdaun dan bumbung genting
+const DINDING = [0xf6efdc, 0xf2d7a0, 0xbfdcd0, 0xf0bfb0, 0xb9cfe0, 0xc9503c, 0xfaf8f2, 0xd9c2df];
+const KAYU = [0x2f6b62, 0x7a3b28, 0x2d4f7c];
+const BUMBUNG = [0xc25a34, 0xa9472c, 0xcf6a3c];
 const rawak = n => { const s = Math.sin(n * 91.7) * 43758.5; return s - Math.floor(s); };
 
-// Tekstur satu petak dinding dengan tingkap berbingkai
-function teksturTingkap() {
+function tekstur(lukis) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#ddd'; g.fillRect(0, 118, 128, 10);
-  g.fillStyle = '#6b4a35'; g.fillRect(34, 28, 60, 76);
-  g.fillStyle = '#34505e'; g.fillRect(40, 34, 48, 64);
-  g.fillStyle = '#e9e2d2'; g.fillRect(62, 34, 4, 64); g.fillRect(40, 62, 48, 4);
-  g.fillStyle = '#4f7d6a'; g.fillRect(18, 28, 15, 76); g.fillRect(95, 28, 15, 76);
-  g.fillStyle = '#355a4c'; for (let y = 34; y < 100; y += 8) { g.fillRect(19, y, 13, 3); g.fillRect(96, y, 13, 3); }
-  g.fillStyle = '#f7f2e6'; g.fillRect(28, 18, 72, 10); g.fillRect(26, 104, 76, 7);
-  g.fillStyle = '#00000030'; g.fillRect(28, 111, 76, 5);
+  lukis(g);
+  for (let i = 0; i < 700; i++) { // kesan plaster lama
+    g.fillStyle = Math.random() < 0.5 ? '#0000000f' : '#ffffff40';
+    g.fillRect(Math.random() * 128, Math.random() * 128, 3, 2);
+  }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
 }
+const atas = g => { // tingkap tinggi berkekisi dengan kepala melengkung
+  g.fillStyle = '#efe9da'; g.fillRect(30, 30, 68, 84); g.beginPath(); g.arc(64, 32, 34, Math.PI, 0); g.fill();
+  g.fillStyle = '#41606b'; g.beginPath(); g.arc(64, 32, 24, Math.PI, 0); g.fill();
+  g.fillStyle = '#6b4632'; g.fillRect(38, 36, 52, 72);
+  g.fillStyle = '#3f281c'; for (let y = 42; y < 106; y += 7) g.fillRect(42, y, 44, 3);
+  g.fillStyle = '#efe9da'; g.fillRect(62, 36, 4, 72); g.fillRect(24, 112, 80, 8);
+};
+const bawah = g => { // kaki lima: gerbang dan pintu kayu
+  g.fillStyle = '#d8d0c0'; g.beginPath(); g.moveTo(14, 128); g.lineTo(14, 60); g.arc(64, 60, 50, Math.PI, 0); g.lineTo(114, 128); g.fill();
+  g.fillStyle = '#3a2a22'; g.beginPath(); g.moveTo(22, 128); g.lineTo(22, 60); g.arc(64, 60, 42, Math.PI, 0); g.lineTo(106, 128); g.fill();
+  g.fillStyle = '#8a5a38'; g.fillRect(40, 66, 48, 62);
+  g.fillStyle = '#3a2a22'; g.fillRect(63, 66, 3, 62); for (let y = 74; y < 124; y += 12) g.fillRect(44, y, 40, 2);
+  g.fillStyle = '#c8a04a'; g.fillRect(56, 98, 4, 4); g.fillRect(68, 98, 4, 4);
+};
+const genting = g => {
+  g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#8c8c8c';
+  for (let x = 0; x < 128; x += 16) g.fillRect(x, 0, 4, 128);
+  for (let y = 0; y < 128; y += 32) g.fillRect(0, y, 128, 5);
+};
 
-function mesh(pos, col, uv, map) {
+function mesh(d, map) {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(d.c, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(d.u, 2));
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.85, side: THREE.DoubleSide }));
   m.castShadow = m.receiveShadow = true;
@@ -39,13 +57,13 @@ function mesh(pos, col, uv, map) {
 }
 
 function binaRumah(scene, elemen) {
-  const d = { p: [], c: [], u: [] }, a = { p: [], c: [] }, kotak = [];
-  const hias = [], o = new THREE.Object3D();
+  const baru = () => ({ p: [], c: [], u: [] });
+  const kaki = baru(), tingkat2 = baru(), atap = baru(), kotak = [], hias = [], o = new THREE.Object3D();
+  const titik = (d, x, y, z, w, u, v) => { d.p.push(x, y, z); d.c.push(w.r, w.g, w.b); d.u.push(u, v); };
   const tambahHias = (x, y, z, sudut, l, t, p, warna) => {
     o.position.set(x, y, z); o.rotation.set(0, sudut, 0); o.scale.set(l, t, p); o.updateMatrix();
     hias.push([o.matrix.clone(), warna]);
   };
-  const tambah = (o, v, warna) => { o.p.push(...v); o.c.push(warna.r, warna.g, warna.b); };
   elemen.forEach((e, n) => {
     const tag = e.tags || {};
     if (!tag.building || !e.geometry || e.nodes[0] !== e.nodes[e.nodes.length - 1]) return;
@@ -53,41 +71,50 @@ function binaRumah(scene, elemen) {
     if (t.length < 3) return;
     const xs = t.map(p => p.x), zs = t.map(p => p.z);
     kotak.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]);
-    if (e.diganti) return; // dibina oleh dutchsquare.js; pokok tetap mengelak tapak ini
-    const merah = /stadthuys|christ church/i.test(tag.name || '');
-    const tingkat = parseInt(tag['building:levels']) || 2 + Math.floor(rawak(n) * 2);
-    const h = tingkat * 3.2, asas = aras(xs[0], zs[0]);
-    const warna = new THREE.Color(merah ? 0xa93a2c : DINDING[n % DINDING.length]);
-    let u = 0;
+    if (e.diganti) return; // tempat terkenal dibina berasingan
+    const tingkat = Math.min(3, parseInt(tag['building:levels']) || 2), h = tingkat * 3.3, asas = aras(xs[0], zs[0]);
+    const warna = new THREE.Color(DINDING[n % DINDING.length]), kayu = KAYU[n % KAYU.length];
+    const merah = new THREE.Color(BUMBUNG[n % BUMBUNG.length]);
+    const luas = t.reduce((a, p, i) => { const q = t[(i + 1) % t.length]; return a + p.x * q.z - q.x * p.z; }, 0);
+    const arah = luas > 0 ? 1 : -1;
     t.forEach((p, i) => {
-      const q = t[(i + 1) % t.length];
-      const lebar = Math.hypot(q.x - p.x, q.z - p.z), w = Math.max(1, Math.round(lebar / 3));
-      const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, sudut = -Math.atan2(q.z - p.z, q.x - p.x);
-      for (let k = 1; k < tingkat; k++) tambahHias(mx, asas + k * 3.2, mz, sudut, lebar, 0.18, 0.35, 0xf3efe4); // jalur tingkat
-      tambahHias(mx, asas + h, mz, sudut, lebar + 0.3, 0.3, 0.9, 0xe6ddcb); // cucur atap
-      tambahHias(p.x, asas + h / 2, p.z, sudut, 0.45, h, 0.45, 0xf3efe4); // tiang penjuru
-      if (lebar > 4 && !matchMedia('(pointer: coarse)').matches) for (let k = 0; k < w; k += 2) {
-        const f = (k + 0.5) / w, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f;
-        tambahHias(x, asas + 1.15, z, sudut, 1.2, 2.3, 0.2, 0x5a3a28); // pintu
-        tambahHias(x, asas + 2.65, z, sudut, 2.1, 0.12, 1.3, [0xa4492f, 0x2f6b62, 0xc08a2e][n % 3]); // bumbung kecil
+      const q = t[(i + 1) % t.length], lebar = Math.hypot(q.x - p.x, q.z - p.z);
+      const bil = Math.max(1, Math.round(lebar / 2.8)), sudut = -Math.atan2(q.z - p.z, q.x - p.x);
+      for (const [d, y0, y1, v1] of [[kaki, 0, 3.3, 1], [tingkat2, 3.3, h, tingkat - 1]]) {
+        if (y1 <= y0) continue;
+        for (const [s, y, u, v] of [[p, y0, 0, 0], [q, y0, bil, 0], [q, y1, bil, v1], [p, y0, 0, 0], [q, y1, bil, v1], [p, y1, 0, v1]])
+          titik(d, s.x, y + asas, s.z, warna, u, v);
       }
-      const v = [[p, 0, u], [q, 0, u + w], [q, h, u + w], [p, 0, u], [q, h, u + w], [p, h, u]];
-      for (const [s, y, uu] of v) { tambah(d, [s.x, y + asas, s.z], warna); d.u.push(uu, y / 3.2); }
+      const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2;
+      tambahHias(mx, asas + 3.35, mz, sudut, lebar, 0.22, 0.5, 0xf7f1e2); // jalur kaki lima
+      tambahHias(mx, asas + h, mz, sudut, lebar + 0.2, 0.3, 0.6, 0xf7f1e2); // kornis
+      tambahHias(p.x, asas + h / 2, p.z, sudut, 0.4, h, 0.4, 0xf7f1e2); // tiang penjuru
+      if (lebar > 4) tambahHias(mx, asas + 3.05, mz, sudut, lebar * 0.55, 0.5, 0.25, kayu); // papan kedai
     });
-    const atap = new THREE.Color(merah ? 0x8f3f2c : BUMBUNG[n % BUMBUNG.length]);
-    const luas = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs));
-    if (luas < 500 && t.length <= 8) { // bumbung curam untuk bangunan kecil
-      const tengah = { x: xs.reduce((s, x) => s + x) / t.length, z: zs.reduce((s, z) => s + z) / t.length };
-      t.forEach((p, i) => {
-        const q = t[(i + 1) % t.length];
-        for (const [s, y] of [[p, h], [q, h], [tengah, h + 2.5]]) tambah(a, [s.x, y + asas, s.z], atap);
-      });
-    } else {
-      for (const f of THREE.ShapeUtils.triangulateShape(t.map(p => new THREE.Vector2(p.x, p.z)), []))
-        for (const i of f) tambah(a, [t[i].x, h + asas, t[i].z], atap);
-    }
+    // bumbung genting curam
+    const normal = t.map((p, i) => {
+      const q = t[(i + 1) % t.length], l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+      return { x: arah * (q.z - p.z) / l, z: -arah * (q.x - p.x) / l };
+    });
+    const anjak = d => t.map((p, i) => {
+      const a = normal[(i + t.length - 1) % t.length], b = normal[i], k = d / Math.max(0.35, 1 + a.x * b.x + a.z * b.z);
+      return { x: p.x + (a.x + b.x) * k, z: p.z + (a.z + b.z) * k };
+    });
+    let d = 3.2, dalam = anjak(-d);
+    while (d > 0.6 && !dalam.every((p, i) => {
+      const j = (i + 1) % t.length;
+      return (dalam[j].x - p.x) * (t[j].x - t[i].x) + (dalam[j].z - p.z) * (t[j].z - t[i].z) > 0;
+    })) { d -= 0.4; dalam = anjak(-d); }
+    const luar = anjak(0.55), rendah = asas + h, puncak = rendah + d * 0.8;
+    luar.forEach((a, i) => {
+      const j = (i + 1) % t.length, b = luar[j], u = Math.hypot(b.x - a.x, b.z - a.z) / 1.8;
+      for (const [s, y, uu, v] of [[a, rendah, 0, 0], [b, rendah, u, 0], [dalam[j], puncak, u, 1.5], [a, rendah, 0, 0], [dalam[j], puncak, u, 1.5], [dalam[i], puncak, 0, 1.5]])
+        titik(atap, s.x, y, s.z, merah, uu, v);
+    });
+    for (const f of THREE.ShapeUtils.triangulateShape(dalam.map(p => new THREE.Vector2(p.x, p.z)), []))
+      for (const i of f) titik(atap, dalam[i].x, puncak, dalam[i].z, merah, dalam[i].x / 1.8, dalam[i].z / 1.8);
   });
-  scene.add(mesh(d.p, d.c, d.u, teksturTingkap()), mesh(a.p, a.c));
+  scene.add(mesh(kaki, tekstur(bawah)), mesh(tingkat2, tekstur(atas)), mesh(atap, tekstur(genting)));
   const butiran = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), hias.length);
   const warnaH = new THREE.Color();
   hias.forEach(([m, w], i) => { butiran.setMatrixAt(i, m); butiran.setColorAt(i, warnaH.set(w)); });
