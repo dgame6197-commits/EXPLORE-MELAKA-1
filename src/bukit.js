@@ -52,8 +52,8 @@ export function binaBukit(scene, elemen, s, depan, alat) {
     t.kota ||= /jalan kota/i.test(e.tags.name || '');
     nod.set(n, t);
   });
-  const skor = t => Math.abs(jarak(t, pusat) - 65) - (t.kota ? 30 : 0);
-  const F = [...nod.values()].filter(t => t.n >= 3 && jarak(t, pusat) > 35 && jarak(t, pusat) < 120).sort((a, b) => skor(a) - skor(b))[0];
+  const skor = t => Math.abs(jarak(t, pusat) - 120) - (t.kota ? 100 : 0);
+  const F = [...nod.values()].filter(t => t.n >= 3 && jarak(t, pusat) > 35 && jarak(t, pusat) < 190).sort((a, b) => skor(a) - skor(b))[0];
   if (!F) return;
   const l = jarak(F, pusat), ax = (F.x - pusat.x) / l, az = (F.z - pusat.z) / l;
   const Q = { x: pusat.x + ax * (pusat.r + 8), z: pusat.z + az * (pusat.r + 8) };
@@ -102,7 +102,12 @@ export function binaBukit(scene, elemen, s, depan, alat) {
   for (const e of elemen) {
     if (!e.tags?.highway || !e.geometry || /foot|path|steps|pedestrian/.test(e.tags.highway)) continue;
     const t = e.geometry.map(g => setempat(keMeter(g)));
-    for (let i = 1; i < t.length; i++) if (jarakGaris(tengah, t[i - 1], t[i]) < 130) data.jalan.push({ a: t[i - 1], b: t[i], r: (LEBAR[e.tags.highway] || 6) / 2 });
+    for (let i = 1; i < t.length; i++) {
+      if (jarakGaris(tengah, t[i - 1], t[i]) > 160) continue;
+      const a = t[i - 1], b = t[i], n = Math.ceil(Math.hypot(b.u - a.u, b.v - a.v) / 3) || 1;
+      const di = k => ({ u: a.u + (b.u - a.u) * k / n, v: a.v + (b.v - a.v) * k / n });
+      for (let k = 0; k < n; k++) if (!didalam(di(k + 0.5))) data.jalan.push({ a: di(k), b: di(k + 1), r: (LEBAR[e.tags.highway] || 6) / 2 });
+    }
   }
   for (const e of elemen) {
     if (!e.tags?.highway || !e.geometry || /foot|path|steps|pedestrian/.test(e.tags.highway)) continue;
@@ -156,6 +161,25 @@ export function binaBukit(scene, elemen, s, depan, alat) {
   };
   rata(rumput, 0xffffff, tekstur('#5d8d43'));
 
+  // tar mengikut bentuk bukit
+  const tar = [];
+  for (const e of elemen) {
+    if (!e.tags?.highway || !e.geometry || /foot|path|steps|pedestrian/.test(e.tags.highway)) continue;
+    const t = e.geometry.map(keMeter), lebar = (LEBAR[e.tags.highway] || 6) / 2;
+    for (let i = 1; i < t.length; i++) {
+      const a = t[i - 1], b = t[i], d = jarak(a, b) || 1, bil = Math.ceil(d / 1.5);
+      const ox = -(b.z - a.z) / d * lebar, oz = (b.x - a.x) / d * lebar;
+      for (let k = 0; k < bil; k++) {
+        const titik = (j, sisi) => {
+          const x = a.x + (b.x - a.x) * j / bil + ox * sisi, z = a.z + (b.z - a.z) * j / bil + oz * sisi;
+          return [x, aras(x, z) + 0.12, z];
+        };
+        const q = [titik(k, 1), titik(k, -1), titik(k + 1, 1), titik(k + 1, -1)];
+        if (q.some(v => tinggiSetempat({ u: v[0], v: v[2] }) > 0.05)) tar.push(...q[0], ...q[1], ...q[2], ...q[2], ...q[1], ...q[3]);
+      }
+    }
+  }
+  rata(tar, 0x45474a);
   const batu = tekstur('#8d857a', g => {
     for (let y = 0; y < 6; y++) for (let x = -1; x < 4; x++) {
       g.fillStyle = ['#a39a8d', '#948a7e', '#b0a89b'][(x + y * 2 + 3) % 3];
