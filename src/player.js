@@ -153,7 +153,7 @@ export function buatPemain(scene, elemen, camera, kanvas, controls) {
     return true;
   }
   try {
-    const s = JSON.parse(localStorage.getItem('melaka-simpan'));
+    const s = JSON.parse(localStorage.getItem('melaka-simpan' + location.search));
     if (s && !halang(s.x, s.z)) w.position.set(s.x, 0, s.z);
   } catch {}
   kemaskini.w = w;
