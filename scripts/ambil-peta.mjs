@@ -22,3 +22,18 @@ for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.
   } catch (e) { console.warn('Gagal ambil peta:', url, e.message); }
 }
 }
+
+// nama bangunan dan kedai untuk papan tanda (Bandar Hilir dan Jonker)
+const tanya = '[out:json][timeout:60];(nwr[name](2.1880,102.2440,2.1990,102.2550);nwr["addr:housenumber"]["addr:street"~"Hang Jebat"](2.1880,102.2440,2.1990,102.2550););out tags center bb;';
+for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+  try {
+    const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: tanya }), headers: { 'User-Agent': 'explore-melaka' }, signal: AbortSignal.timeout(90000) });
+    const { elements } = await res.json();
+    if (!elements?.length) continue;
+    for (const e of elements) if (e.center) Object.assign(e, e.center);
+    mkdirSync('public/data', { recursive: true });
+    writeFileSync('public/data/nama.json', JSON.stringify(elements));
+    console.log('Nama disimpan:', elements.length);
+    break;
+  } catch (e) { console.warn('Gagal ambil nama:', url, e.message); }
+}
