@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { keMeter } from './map.js';
+import { keMeter, BANDARAYA } from './map.js';
 
 const KERJA = [
   { nama: 'Kak Ros', label: 'Hantar makanan', baju: 0xd9534f, tugas: 'Hantar nasi lemak ke', upah: 8 },
@@ -20,6 +20,7 @@ const TEMPAT = [
 ];
 
 async function cariTempat() {
+  if (!BANDARAYA) return []; // cop hanya di Bandaraya buat masa ini
   try {
     const q = '[out:json][timeout:25];nwr(2.1900,102.2440,2.1990,102.2540)[name~"stadthuys|christ church|famosa|santiago|taming sari|paul|samudera|maritime",i];out geom;';
     const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }) });
