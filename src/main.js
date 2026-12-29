@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { muatPeta } from './map.js';
+import { muatPeta, BANDARAYA, NAMA } from './map.js';
 import { binaBandar } from './city.js';
 import { binaBangunan } from './bangunan.js';
 import { buatPemain } from './player.js';
@@ -89,7 +89,7 @@ function jarak(p, [a, b]) {
 
 setInterval(() => {
   if (!segmen.length) return;
-  let nama = 'Bandaraya Melaka', min = 30;
+  let nama = NAMA, min = 30;
   for (const s of segmen) {
     const d = jarak(controls.target, s);
     if (d < min) { min = d; nama = s[2]; }
@@ -99,7 +99,7 @@ setInterval(() => {
 
 window.muat?.(30, 'Memuat turun peta…');
 muatPeta()
-  .then(async elemen => { window.muat?.(70, 'Membina bandar 3D…'); await new Promise(r => setTimeout(r, 50)); sediaPeta(elemen); segmen = binaBandar(scene, elemen); warisan = binaWarisan(scene, elemen); const mula = scene.children.length; binaDutchSquare(scene, elemen); binaLaksamana(scene, elemen); gabung(scene, mula); binaBangunan(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); bot = binaSungai(scene, tanah); binaKesan(scene, elemen, tetapan.preset); lukis = buatMenu({ renderer, scene, camera, matahari, pemain }); paparan.textContent = 'Bandaraya Melaka'; window.muat?.(100, 'Siap'); })
+  .then(async elemen => { window.muat?.(70, 'Membina bandar 3D…'); await new Promise(r => setTimeout(r, 50)); sediaPeta(elemen); segmen = binaBandar(scene, elemen); warisan = BANDARAYA ? binaWarisan(scene, elemen) : null; const mula = scene.children.length; if (BANDARAYA) { binaDutchSquare(scene, elemen); binaLaksamana(scene, elemen); gabung(scene, mula); } binaBangunan(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); bot = binaSungai(scene, tanah); binaKesan(scene, elemen, tetapan.preset); lukis = buatMenu({ renderer, scene, camera, matahari, pemain }); paparan.textContent = NAMA; window.muat?.(100, 'Siap'); })
   .catch(e => { window.gagal?.(e.message); paparan.textContent = `${e.message}. Tunggu seminit, kemudian muat semula halaman.`; });
 
 addEventListener('resize', () => {
