@@ -14,7 +14,9 @@ const didalam = p => data.P.reduce((d, a, i) => {
   return (a.v > p.v) !== (b.v > p.v) && p.u < (b.u - a.u) * (p.v - a.v) / (b.v - a.v) + a.u ? !d : d;
 }, false);
 // data.depan titik lengkung tembok; data.masuk tempat jalan menembusi tembok
-const tinggiSetempat = p => {
+const tepiJalan = p => Math.max(0, Math.min(99, ...data.jalan.map(j => jarakGaris(p, j.a, j.b) - j.r - 0.4)));
+const tinggiSetempat = p => Math.min(tinggiAsal(p), tepiJalan(p) * 1.3);
+const tinggiAsal = p => {
   const rabung = 8 * Math.max(0, 1 - jarakGaris(p, data.rabung[0], data.rabung[1]) / 26);
   if (!didalam(p)) return rabung;
   const n = data.depan.length;
@@ -65,11 +67,43 @@ export function binaBukit(scene, elemen, s, depan, alat) {
     const f = i / 8, g = 1 - f;
     return { u: g * g * Q.x + 2 * g * f * K.x + f * f * F.x, v: g * g * Q.z + 2 * g * f * K.z + f * f * F.z };
   });
-  const depanLengkung = [setempat(S), ...lengkung];
+  const jiran = new Map();
+  for (const e of elemen) if (e.tags?.highway && e.geometry && !/foot|path|steps|pedestrian/.test(e.tags.highway)) for (let i = 1; i < e.nodes.length; i++) {
+    const a = e.nodes[i - 1], b = e.nodes[i], pa = keMeter(e.geometry[i - 1]), pb = keMeter(e.geometry[i]);
+    const h = (LEBAR[e.tags.highway] || 6) / 2;
+    if (!jiran.has(a)) jiran.set(a, { ...pa, ke: [] });
+    if (!jiran.has(b)) jiran.set(b, { ...pb, ke: [] });
+    jiran.get(a).ke.push([b, jarak(pa, pb), h]);
+    jiran.get(b).ke.push([a, jarak(pa, pb), h]);
+  }
+  const semua = [...jiran.keys()];
+  const paling = p => semua.reduce((a, b) => jarak(jiran.get(b), p) < jarak(jiran.get(a), p) ? b : a);
+  const mula = paling(Q), tamat = paling(F);
+  const kos = new Map([[mula, 0]]), dari = new Map(), giliran = [mula];
+  for (let i = 0; i < giliran.length && i < 20000; i++) for (const [n, d, h] of jiran.get(giliran[i]).ke) {
+    const baru = kos.get(giliran[i]) + d;
+    if (baru < (kos.get(n) ?? 400)) { kos.set(n, baru); dari.set(n, [giliran[i], h]); giliran.push(n); }
+  }
+  let ikut = [];
+  for (let n = tamat; dari.has(n); n = dari.get(n)[0]) ikut.unshift({ ...jiran.get(n), h: dari.get(n)[1] });
+  // anjak garisan jalan ke sebelah bukit
+  const pusatBukit = { x: (S.x + T.x + Q.x + F.x) / 4, z: (S.z + T.z + Q.z + F.z) / 4 };
+  const tepiBukit = ikut.map((p, i) => {
+    const a = ikut[Math.max(0, i - 1)], b = ikut[Math.min(ikut.length - 1, i + 1)], d = jarak(a, b) || 1;
+    let ux = -(b.z - a.z) / d, uz = (b.x - a.x) / d;
+    if ((pusatBukit.x - p.x) * ux + (pusatBukit.z - p.z) * uz < 0) { ux = -ux; uz = -uz; }
+    return { u: p.x + ux * (p.h + 1.2), v: p.z + uz * (p.h + 1.2) };
+  });
+  const depanLengkung = [setempat(S), ...(tepiBukit.length > 2 ? tepiBukit : lengkung)];
   const P = [...depanLengkung, setempat(T)];
   const tengah = { u: P.reduce((a, p) => a + p.u, 0) / P.length, v: P.reduce((a, p) => a + p.v, 0) / P.length };
   const paul = setempat(BUKIT_PAUL);
-  data = { o: { x: 0, z: 0 }, sn: 0, kos: 1, depan: depanLengkung, masuk: [], rabung: [tengah, paul], P };
+  data = { o: { x: 0, z: 0 }, sn: 0, kos: 1, depan: depanLengkung, masuk: [], rabung: [tengah, paul], P, jalan: [] };
+  for (const e of elemen) {
+    if (!e.tags?.highway || !e.geometry || /foot|path|steps|pedestrian/.test(e.tags.highway)) continue;
+    const t = e.geometry.map(g => setempat(keMeter(g)));
+    for (let i = 1; i < t.length; i++) if (jarakGaris(tengah, t[i - 1], t[i]) < 130) data.jalan.push({ a: t[i - 1], b: t[i], r: (LEBAR[e.tags.highway] || 6) / 2 });
+  }
   for (const e of elemen) {
     if (!e.tags?.highway || !e.geometry || /foot|path|steps|pedestrian/.test(e.tags.highway)) continue;
     const t = e.geometry.map(g => setempat(keMeter(g)));
@@ -84,11 +118,14 @@ export function binaBukit(scene, elemen, s, depan, alat) {
 
   for (const e of elemen) if (e.tags?.building && e.geometry && e.geometry.some(g => tinggiSetempat(setempat(keMeter(g))) > 0.5)) e.diganti = e.dibuang = true;
 
-  const rata = (titik, warna) => {
+  const rata = (titik, warna, map) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(titik, 3));
     g.computeVertexNormals();
-    const m = letak(scene, g, new THREE.MeshStandardMaterial({ color: warna, side: THREE.DoubleSide, roughness: 0.95 }), 0, 0, 0);
+    const uv = [];
+    for (let i = 0; i < titik.length; i += 3) uv.push(titik[i] / 8, titik[i + 2] / 8);
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const m = letak(scene, g, new THREE.MeshStandardMaterial({ color: warna, map, side: THREE.DoubleSide, roughness: 1 }), 0, 0, 0);
     m.castShadow = false;
   };
   const rumput = [], N = 2;
@@ -102,55 +139,77 @@ export function binaBukit(scene, elemen, s, depan, alat) {
     const a = sudutPetak(u, v), b = sudutPetak(u + N, v), c = sudutPetak(u, v + N), d = sudutPetak(u + N, v + N);
     rumput.push(...a, ...c, ...b, ...b, ...c, ...d);
   }
-  rata(rumput, 0x5f9a3c);
-
-  // jalan tar ikut bentuk bukit
-  const tar = [];
-  for (const e of elemen) {
-    if (!e.tags?.highway || !e.geometry) continue;
-    const t = e.geometry.map(keMeter), r = (LEBAR[e.tags.highway] || 6) / 2;
-    for (let i = 1; i < t.length; i++) {
-      const a = t[i - 1], b = t[i], d = Math.hypot(b.x - a.x, b.z - a.z) || 1, n = Math.ceil(d / 1.5);
-      const nx = -(b.z - a.z) / d * r, nz = (b.x - a.x) / d * r;
-      for (let k = 0; k < n; k++) {
-        const titik = (j, sisiJalan) => {
-          const x = a.x + (b.x - a.x) * j / n + nx * sisiJalan, z = a.z + (b.z - a.z) * j / n + nz * sisiJalan;
-          return [x, aras(x, z) + 0.12, z];
-        };
-        const q = [titik(k, 1), titik(k, -1), titik(k + 1, 1), titik(k + 1, -1)];
-        if (q.some(p => tinggiSetempat(setempat({ x: p[0], z: p[2] })) > 0.05)) tar.push(...q[0], ...q[1], ...q[2], ...q[2], ...q[1], ...q[3]);
-      }
+  const tekstur = (asas, lukis) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = asas; g.fillRect(0, 0, 128, 128);
+    lukis?.(g);
+    for (let i = 0; i < 1800; i++) {
+      g.fillStyle = Math.random() < 0.5 ? '#0000002e' : '#ffffff26';
+      g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
     }
-  }
-  rata(tar, 0x45474a);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  rata(rumput, 0xffffff, tekstur('#5d8d43'));
 
-  // tembok merah dari penjuru Stadthuys mengikut lengkung
+  const batu = tekstur('#8d857a', g => {
+    for (let y = 0; y < 6; y++) for (let x = -1; x < 4; x++) {
+      g.fillStyle = ['#a39a8d', '#948a7e', '#b0a89b'][(x + y * 2 + 3) % 3];
+      g.fillRect(x * 40 + (y % 2) * 20, y * 21 + 2, 37, 18);
+    }
+  });
+  const dinding = new THREE.MeshStandardMaterial({ map: batu, roughness: 1 });
+  const garisDepan = [];
   for (let i = 1; i < depanLengkung.length - 1; i++) {
     const p = dunia(depanLengkung[i - 1].u, depanLengkung[i - 1].v), q = dunia(depanLengkung[i].u, depanLengkung[i].v);
-    const lj = jarak(p, q), bil = Math.ceil(lj / 2), arahT = -Math.atan2(q.z - p.z, q.x - p.x);
+    const lj = jarak(p, q), bil = Math.ceil(lj / 1.5), arahT = -Math.atan2(q.z - p.z, q.x - p.x);
     for (let k = 0; k < bil; k++) {
       const f = (k + 0.5) / bil, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f;
-      if (data.masuk.some(m => Math.hypot(x - m.u, z - m.v) < 6)) continue;
-      letak(scene, kotak(lj / bil + 0.15, 3, 0.8), MERAH, x, 1.5, z).rotation.y = arahT;
-      letak(scene, kotak(lj / bil + 0.15, 0.25, 1), PUTIH, x, 3.1, z).rotation.y = arahT;
+      if (tepiJalan({ u: x, v: z }) < 0.3) continue;
+      const blok = letak(scene, kotak(lj / bil + 0.2, 3, 0.8), dinding, x, 1.5, z);
+      blok.rotation.y = arahT;
+      letak(scene, kotak(lj / bil + 0.2, 0.25, 1), PUTIH, x, 3.1, z).rotation.y = arahT;
+      if (i > 1) garisDepan.push({ x, z });
     }
   }
-  // papan di tengah lengkung, menghadap ke luar
-  const pa = lengkung[2], pb = lengkung[5];
-  const mx = (pa.u + pb.u) / 2, mz = (pa.v + pb.v) / 2;
-  let px = -(pb.v - pa.v), pz = pb.u - pa.u;
-  const pl = Math.hypot(px, pz) || 1;
-  px /= pl; pz /= pl;
-  if ((mx - tengah.u) * px + (mz - tengah.v) * pz < 0) { px = -px; pz = -pz; }
-  const papanG = new THREE.Group();
-  papanG.position.set(mx, 0, mz);
-  papanG.rotation.y = Math.atan2(px, pz);
-  scene.add(papanG);
-  const bonjol = Math.max(...lengkung.slice(2, 6).map(p => (p.u - mx) * px + (p.v - mz) * pz), 0);
-  papan(papanG, '✿ SELAMAT DATANG BANDARAYA MELAKA ✿', Math.min(18, Math.hypot(pb.u - pa.u, pb.v - pa.v)), 1.7, 0, 2.4, bonjol + 0.7, '#c41f1f', '#fffdf5');
+  // tulisan mengikut lengkung: setiap keping membawa sebahagian perkataan
+  const tulisan = tekstur('#fffdf5', null);
+  const c = tulisan.image, g2 = c.getContext('2d');
+  c.width = 1536; c.height = 128;
+  g2.fillStyle = '#fffdf5'; g2.fillRect(0, 0, 1536, 128);
+  g2.fillStyle = '#c41f1f'; g2.font = 'bold 76px Georgia'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+  g2.fillText('✿ SELAMAT DATANG BANDARAYA MELAKA ✿', 768, 68, 1500);
+  const n = Math.min(garisDepan.length - 1, 20), awal = Math.max(0, Math.floor((garisDepan.length - 1 - n) / 2));
+  const bahagian = garisDepan.slice(awal, awal + n + 1);
+  const luar = bahagian.map((p, i) => {
+    const a = bahagian[Math.max(0, i - 1)], b = bahagian[Math.min(n, i + 1)], d = jarak(a, b) || 1;
+    let ux = -(b.z - a.z) / d, uz = (b.x - a.x) / d;
+    if ((p.x - tengah.u) * ux + (p.z - tengah.v) * uz < 0) { ux = -ux; uz = -uz; }
+    return { x: p.x + ux * 0.5, z: p.z + uz * 0.5, ux, uz };
+  });
+  if (n > 1) {
+    // pastikan dibaca dari kiri ke kanan apabila dilihat dari jalan
+    const m = luar[n >> 1];
+    if ((luar[n].x - luar[0].x) * m.uz - (luar[n].z - luar[0].z) * m.ux < 0) luar.reverse();
+    const pos = [], uv = [];
+    for (let i = 1; i <= n; i++) {
+      const a = luar[i - 1], b = luar[i], u0 = (i - 1) / n, u1 = i / n;
+      pos.push(a.x, 1.1, a.z, b.x, 1.1, b.z, b.x, 2.7, b.z, a.x, 1.1, a.z, b.x, 2.7, b.z, a.x, 2.7, a.z);
+      uv.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    letak(scene, geo, new THREE.MeshStandardMaterial({ map: tulisan, side: THREE.DoubleSide }), 0, 0, 0);
+  }
   for (const sudutP of P) for (const f of [0.3, 0.6]) {
     const x = tengah.u + (sudutP.u - tengah.u) * f, z = tengah.v + (sudutP.v - tengah.v) * f;
-    if (!didalam({ u: x, v: z }) || data.masuk.some(m => Math.hypot(x - m.u, z - m.v) < 7)) continue;
+    if (!didalam({ u: x, v: z }) || tepiJalan({ u: x, v: z }) < 2 || data.masuk.some(m => Math.hypot(x - m.u, z - m.v) < 7)) continue;
     const g = new THREE.Group();
     g.position.set(x, aras(x, z), z);
     g.scale.setScalar(0.7);
