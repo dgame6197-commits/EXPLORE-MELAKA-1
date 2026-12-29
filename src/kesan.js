@@ -67,10 +67,6 @@ function hiasan(scene, elemen) {
       }
     }
   }
-  const naik = y => lampu.map(([x, a, z]) => [x, a + y, z]);
-  instans(scene, new THREE.CylinderGeometry(0.08, 0.12, 5, 6), new THREE.MeshStandardMaterial({ color: 0x22262a, metalness: 0.7, roughness: 0.4 }), naik(2.5));
-  instans(scene, new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfff0c0, emissive: 0xffc860, emissiveIntensity: 3 }), naik(5.1));
-  instans(scene, new THREE.ConeGeometry(1.8, 4.8, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffdf9a, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending }), naik(2.6));
   const rumput = Array.from({ length: 2500 }, () => {
     const a = Math.random() * 6.283, d = 24 + Math.random() * 72;
     const x = BUKIT_PAUL.x + Math.cos(a) * d, z = BUKIT_PAUL.z + Math.sin(a) * d;
