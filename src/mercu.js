@@ -4,6 +4,74 @@ import { keMeter } from './map.js';
 import { LEBAR } from './city.js';
 import { aras } from './bukit.js';
 import { halangan } from './warisan.js';
+import { bumbung } from './dutchsquare.js';
+
+// [dinding, tinggi, jenis bumbung, menara]
+const GAYA = {
+  'MUZIUM ISTANA KESULTANAN MELAKA': ['#6b4429', 7, 'limas'],
+  'DATARAN PAHLAWAN MEGAMALL': ['#e8d9bd', 14],
+  'MAHKOTA PARADE': ['#f1ead9', 14],
+  'AEON MALL BANDARAYA MELAKA': ['#f4f4f2', 14],
+  'THE SHORE SHOPPING GALLERY': ['#d8dde2', 14, '', 2],
+  'HATTEN CITY': ['#d9c7a3', 15, '', 3],
+  'MITC MELAKA': ['#e6e6e0', 13],
+  'HOSPITAL MELAKA': ['#f2efe6', 20],
+  'UTC MELAKA': ['#f0ece0', 14],
+  'DATARAN BANDARAYA MBMB': ['#efe3c8', 14, 'limas'],
+  'WISMA NEGERI MELAKA': ['#f3ead4', 20, 'limas']
+};
+
+const dalamTapak = (p, t) => t.reduce((d, a, i) => {
+  const b = t[(i + 1) % t.length];
+  return (a.z > p.z) !== (b.z > p.z) && p.x < (b.x - a.x) * (p.z - a.z) / (b.z - a.z) + a.x ? !d : d;
+}, false);
+
+// dinding naik tepat di atas garis tapak OpenStreetMap
+function ikutTapak(scene, t, [warna, tinggi, jenis, menara], asas, tajuk, ke) {
+  const bentuk = new THREE.Shape(t.map(p => new THREE.Vector2(p.x, -p.z)));
+  const [, , rata] = muka(8, 8, 8, warna);
+  letak(scene, new THREE.ExtrudeGeometry(bentuk, { depth: tinggi, bevelEnabled: false }).rotateX(-Math.PI / 2), rata, 0, asas, 0);
+  const tingkap = muka(4, 3.5, 4, warna)[4];
+  const pos = [], uv = [];
+  let depan = null;
+  t.forEach((a, i) => {
+    const b = t[(i + 1) % t.length], l = Math.hypot(b.x - a.x, b.z - a.z);
+    if (l < 1) return;
+    let nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+    const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+    if (dalamTapak({ x: x + nx * 0.3, z: z + nz * 0.3 }, t)) { nx = -nx; nz = -nz; }
+    const u = Math.max(1, Math.round(l / 4)), v = Math.max(1, Math.round(tinggi / 3.5)), o = 0.06;
+    for (const [p, y, uu, vv] of [[a, 0, 0, 0], [b, 0, u, 0], [b, tinggi, u, v], [a, 0, 0, 0], [b, tinggi, u, v], [a, tinggi, 0, v]]) {
+      pos.push(p.x + nx * o, asas + y, p.z + nz * o);
+      uv.push(uu, vv);
+    }
+    const skor = l - Math.hypot(x - ke.x, z - ke.z);
+    if (!depan || skor > depan.skor) depan = { skor, x, z, nx, nz, l };
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  const kaca = tingkap.clone();
+  kaca.side = THREE.DoubleSide;
+  letak(scene, geo, kaca, 0, 0, 0);
+  if (jenis === 'limas') bumbung(scene, t, asas + tinggi, (x, z) => dalamTapak({ x, z }, t));
+  const cx = t.reduce((s, p) => s + p.x, 0) / t.length, cz = t.reduce((s, p) => s + p.z, 0) / t.length;
+  for (let i = 0; i < (menara || 0); i++) { // menara tinggi di dalam tapak
+    const p = t[Math.floor(i * t.length / menara)], g = new THREE.Group();
+    g.position.set(cx + (p.x - cx) * 0.45, asas + tinggi, cz + (p.z - cz) * 0.45);
+    scene.add(g);
+    blok(g, 11, 44 + i * 8, 11, '#e9e2d0');
+  }
+  if (depan) {
+    const g = new THREE.Group();
+    g.position.set(depan.x, asas, depan.z);
+    g.rotation.y = Math.atan2(depan.nx, depan.nz);
+    scene.add(g);
+    nama(g, tajuk, Math.min(depan.l * 0.9, 30), Math.min(6.5, tinggi - 1.5), 0.4);
+    K(g, Math.min(depan.l * 0.4, 10), 0.4, 4, 0xeeeeee, 0, 4, 2);
+  }
+}
 
 const simpan = {};
 const M = w => simpan[w] ||= new THREE.MeshStandardMaterial({ color: w, roughness: 0.75 });
@@ -143,8 +211,25 @@ export function binaMercu(scene, elemen) {
   for (const [tajuk, lat, lon, l, d, corak, bina] of SENARAI) {
     let p = keMeter({ lat, lon });
     if (Math.abs(p.x) > 1150 || Math.abs(p.z) > 1150) continue; // di luar kawasan ini
-    const osm = elemen.find(e => e.tags?.building && e.geometry && corak.test(e.tags.name || ''));
-    if (osm) p = tengah(osm);
+    const calon = elemen.filter(e => e.tags?.building && e.geometry && e.geometry.length > 3 && !e.dibuang).map(e => {
+      const t = (e.asal || e.geometry.map(keMeter)).slice(0, -1);
+      const luas = Math.abs(t.reduce((s, a, i) => { const b = t[(i + 1) % t.length]; return s + a.x * b.z - b.x * a.z; }, 0)) / 2;
+      return { e, t, luas, ...tengah(e) };
+    });
+    const osm = calon.find(c => corak.test(c.e.tags.name || '')) || (GAYA[tajuk] && (calon.find(c => dalamTapak(p, c.t)) ||
+      calon.filter(c => c.luas > 250 && Math.hypot(c.x - p.x, c.z - p.z) < 70).sort((a, b) => b.luas - a.luas)[0]));
+    if (osm) p = { x: osm.x, z: osm.z };
+    if (osm && GAYA[tajuk]) {
+      osm.e.diganti = osm.e.dibuang = true;
+      halangan.push(osm.t);
+      let ke = p, min = 1e9;
+      for (const s of jalan) { const j = Math.hypot(s.a.x - p.x, s.a.z - p.z); if (j < min) { min = j; ke = s.a; } }
+      const aras0 = aras(p.x, p.z), gaya = [...GAYA[tajuk]];
+      const tingkat = parseInt(osm.e.tags['building:levels']);
+      if (tingkat) gaya[1] = tingkat * 3.5;
+      ikutTapak(scene, osm.t, gaya, aras0, tajuk, ke);
+      continue;
+    }
     // hadapkan ke jalan terdekat dan undur supaya tidak menutup jalan
     let q = null, jauh = 1e9, r = 3;
     for (const s of jalan) {
