@@ -88,7 +88,7 @@ function pantulan(scene) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(rata, 3));
   const cermin = new Reflector(geo, { color: 0x4f7f8c, textureWidth: 512, textureHeight: 512 });
   cermin.rotation.x = -Math.PI / 2;
-  cermin.position.y = -2.14;
+  cermin.position.y = -3.84;
   scene.add(cermin);
   air.visible = false;
 }
