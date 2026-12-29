@@ -20,6 +20,8 @@ button{user-select:none;-webkit-user-select:none}
 .kaw.tutup{opacity:.45;border-color:#888}
 #mula{padding:13px 44px;border:0;border-radius:10px;background:#c0392b;color:#fff;font:800 18px system-ui;cursor:pointer}
 .nota{margin:0;font-size:12px;opacity:.7;line-height:1.6}
+a.kaw{color:#fff;text-decoration:none}
+.kaw.pilih{background:#c0392b;box-shadow:0 0 0 3px #fff}
 </style>
 </head>
 <body>
@@ -38,13 +40,14 @@ addEventListener('unhandledrejection', e => window.gagal(String(e.reason)));
 </script>
 <div id="poster">
 <h1>EXPLORE<br>BANDARAYA MELAKA</h1>
-<div id="kawasan"><div class="kaw">Bandaraya Melaka<small>TERSEDIA</small></div><div class="kaw tutup">Ayer Keroh<small>COMING SOON</small></div><div class="kaw tutup">Alor Gajah<small>COMING SOON</small></div><div class="kaw tutup">Jasin<small>COMING SOON</small></div></div>
+<div id="kawasan"><a class="kaw" href="?">Bandaraya Melaka<small>TERSEDIA</small></a><a class="kaw" href="?kawasan=ayer-keroh">Ayer Keroh<small>TERSEDIA</small></a><div class="kaw tutup">Alor Gajah<small>COMING SOON</small></div><div class="kaw tutup">Jasin<small>COMING SOON</small></div></div>
 <progress id="bar" max="100" value="10" style="position:relative;width:min(280px,70vw)"></progress>
 <p id="status" style="position:relative;margin:6px 12px;color:#fff;font-weight:600;text-align:center">Memuatkan game…</p>
 <button id="mula" disabled>Memuatkan…</button>
 <p class="nota">Telefon: kayu bedik kiri untuk bergerak, seret skrin untuk pandang.<br>Komputer: WASD, Shift, E (kereta), seret tetikus.</p>
 </div>
 <script>
+document.querySelector(location.search.includes('ayer-keroh') ? 'a.kaw[href*=ayer]' : 'a.kaw[href="?"]')?.classList.add('pilih');
 const tunggu = setInterval(() => {
   const jalanKaki = [...document.querySelectorAll('button')].find(b => b.textContent === 'Jalan kaki');
   if (!jalanKaki) return;
