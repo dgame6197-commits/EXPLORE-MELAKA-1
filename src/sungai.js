@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { keMeter } from './map.js';
 import { LEBAR } from './city.js';
 
-const DALAM = 2.3;
+const DALAM = 4;
 let garis = [], kolam = [], jalan = [];
 
 const dekat = (p, a, b) => {
@@ -81,23 +81,46 @@ export function binaSungai(scene, tanah) {
     o.position.set(x, y, z); o.rotation.y = sudut; o.updateMatrix();
     simen.push(b.applyMatrix4(o.matrix));
   };
-  const tebing = (a, b) => {
-    const l = jauh(a, b), n = Math.ceil(l / 4);
-    if (!n) return;
-    const nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, sudut = -Math.atan2(b.z - a.z, b.x - a.x);
-    for (let k = 0; k < n; k++) {
-      const f = (k + 0.5) / n, p = { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
-      const air1 = diAir({ x: p.x + nx, z: p.z + nz }), air2 = diAir({ x: p.x - nx, z: p.z - nz });
-      if (air1 === air2 || jalan.some(j => jauh(p, dekat(p, j.a, j.b)) < j.r)) continue;
-      blok(p.x, -DALAM / 2, p.z, sudut, l / n + 0.3, DALAM, 0.6);
-      blok(p.x, 0.08, p.z, sudut, l / n + 0.3, 0.22, 1.1);
+  const topeng = g.getImageData(0, 0, 2048, 2048).data, L = 3;
+  const air = (i, j) => topeng[(j * 2048 + i) * 4] < 128;
+  const jiran = new Map(), titik = new Map();
+  const sambung = (a, b) => {
+    for (const [p, q] of [[a, b], [b, a]]) {
+      const k = p.join();
+      titik.set(k, p);
+      if (!jiran.has(k)) jiran.set(k, []);
+      jiran.get(k).push(q.join());
     }
   };
-  for (const l of garis) {
-    const d = jauh(l.a, l.b) || 1, nx = -(l.b.z - l.a.z) / d * l.r, nz = (l.b.x - l.a.x) / d * l.r;
-    for (const k of [1, -1]) tebing({ x: l.a.x + nx * k, z: l.a.z + nz * k }, { x: l.b.x + nx * k, z: l.b.z + nz * k });
+  for (let i = 0; i + L < 2048; i += L) for (let j = 0; j + L < 2048; j += L) {
+    const a = air(i, j), b = air(i + L, j), c = air(i + L, j + L), d = air(i, j + L);
+    const tepi = [];
+    if (a !== b) tepi.push([i + L / 2, j]);
+    if (b !== c) tepi.push([i + L, j + L / 2]);
+    if (c !== d) tepi.push([i + L / 2, j + L]);
+    if (d !== a) tepi.push([i, j + L / 2]);
+    for (let k = 0; k + 1 < tepi.length; k += 2) sambung(tepi[k], tepi[k + 1]);
   }
-  for (const t of kolam) t.slice(1).forEach((b, i) => tebing(t[i], b));
+  const siap = new Set();
+  const rantai = [...jiran.keys()].sort((a, b) => jiran.get(a).length - jiran.get(b).length);
+  for (const mula of rantai) {
+    if (siap.has(mula)) continue;
+    let t = [], k = mula;
+    while (k) { siap.add(k); t.push(titik.get(k)); k = jiran.get(k).find(n => !siap.has(n)); }
+    if (t.length > 2 && jiran.get(mula).includes(t[t.length - 1].join())) t.push(t[0]);
+    for (let kali = 0; kali < 3; kali++) // licinkan
+      t = t.flatMap((p, n) => n === 0 || n === t.length - 1 ? [p] : [[(t[n - 1][0] + 2 * p[0] + t[n + 1][0]) / 4, (t[n - 1][1] + 2 * p[1] + t[n + 1][1]) / 4]]);
+    const w = t.filter((p, n) => n % 3 === 0 || n === t.length - 1).map(([x, y]) => ({ x: x / s - 1200, z: y / s - 1200 }));
+    for (let n = 1; n < w.length; n++) {
+      const a = w[n - 1], b = w[n], l = jauh(a, b), p = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+      if (l < 0.1 || jalan.some(r => jauh(p, dekat(p, r.a, r.b)) < r.r + 0.3)) continue;
+      const sudut = -Math.atan2(b.z - a.z, b.x - a.x);
+      blok(p.x, -DALAM / 2, p.z, sudut, l + 0.3, DALAM, 0.8);
+      blok(p.x, 0.08, p.z, sudut, l + 0.3, 0.2, 1.4);
+      for (const y of [0.65, 1.05]) blok(p.x, y, p.z, sudut, l + 0.05, 0.08, 0.08);
+      blok(a.x, 0.65, a.z, sudut, 0.12, 0.95, 0.12);
+    }
+  }
   // lantai dan susur jambatan
   for (const j of jalan) {
     const l = jauh(j.a, j.b), n = Math.ceil(l / 3);
@@ -109,10 +132,62 @@ export function binaSungai(scene, tanah) {
       for (const sisi of [1, -1]) blok(p.x + nx * sisi, 0.85, p.z + nz * sisi, sudut, l / n + 0.1, 0.14, 0.14), blok(p.x + nx * sisi, 0.4, p.z + nz * sisi, sudut, 0.14, 0.9, 0.14);
     }
   }
-  if (!simen.length) return;
   const m = new THREE.Mesh(mergeGeometries(simen), new THREE.MeshStandardMaterial({ color: 0xaaa59b, roughness: 0.9 }));
   m.receiveShadow = true;
   scene.add(m);
+  return binaBot(scene);
+}
+
+function binaBot(scene) {
+  // sambungkan ruas sungai utama menjadi satu laluan
+  const baki = garis.filter(l => l.r > 10);
+  if (!baki.length) return;
+  const laluan = [baki[0].a, baki[0].b];
+  baki.shift();
+  for (let cari = true; cari;) {
+    cari = false;
+    for (let i = baki.length - 1; i >= 0; i--) {
+      const { a, b } = baki[i], awal = laluan[0], akhir = laluan[laluan.length - 1];
+      if (jauh(a, akhir) < 1) laluan.push(b);
+      else if (jauh(b, akhir) < 1) laluan.push(a);
+      else if (jauh(b, awal) < 1) laluan.unshift(a);
+      else if (jauh(a, awal) < 1) laluan.unshift(b);
+      else continue;
+      baki.splice(i, 1);
+      cari = true;
+    }
+  }
+  const ukur = [0];
+  for (let i = 1; i < laluan.length; i++) ukur.push(ukur[i - 1] + jauh(laluan[i - 1], laluan[i]));
+  const panjang = ukur[ukur.length - 1];
+  const bahan = color => new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
+  const bot = [0, 0.7, 1.35].map((mula, n) => {
+    const g = new THREE.Group();
+    const letak = (geo, warna, y, z = 0) => {
+      const m = new THREE.Mesh(geo, bahan(warna));
+      m.position.set(0, y, z);
+      g.add(m);
+    };
+    letak(new THREE.BoxGeometry(3, 0.8, 8), [0xc0392b, 0x1f6f8b, 0xe0a020][n], 0.3);
+    letak(new THREE.ConeGeometry(2.1, 2.2, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2).scale(1, 0.27, 1), 0xf4f1ea, 0.3, 5);
+    for (const z of [-2.8, 0, 2.8]) letak(new THREE.BoxGeometry(2.7, 1.4, 0.12), 0xdddddd, 1.4, z);
+    letak(new THREE.BoxGeometry(3.2, 0.18, 6.6), 0xf4f1ea, 2.2);
+    scene.add(g);
+    return { g, s: mula * panjang };
+  });
+  return dt => {
+    for (const b of bot) {
+      b.s = (b.s + dt * 4) % (panjang * 2);
+      const balik = b.s > panjang, d = balik ? panjang * 2 - b.s : b.s;
+      let i = 1;
+      while (i < ukur.length - 1 && ukur[i] < d) i++;
+      const p = laluan[i - 1], q = laluan[i], f = (d - ukur[i - 1]) / (ukur[i] - ukur[i - 1] || 1);
+      const arah = Math.atan2(q.x - p.x, q.z - p.z) + (balik ? Math.PI : 0);
+      // kekal di sebelah kiri supaya bot tidak bertembung
+      b.g.position.set(p.x + (q.x - p.x) * f + Math.cos(arah) * 4, 0.15 - DALAM, p.z + (q.z - p.z) * f - Math.sin(arah) * 4);
+      b.g.rotation.y = arah;
+    }
+  };
 }
 
 // gabungkan objek statik yang sama bahan supaya telefon tidak lag
