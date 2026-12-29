@@ -93,7 +93,7 @@ export function buatMenu({ renderer, scene, camera, matahari, pemain }) {
 
   function simpanGame() {
     const p = pemain.w.position;
-    try { localStorage.setItem('melaka-simpan', JSON.stringify({ x: p.x, z: p.z })); return true; } catch { return false; }
+    try { localStorage.setItem('melaka-simpan' + location.search, JSON.stringify({ x: p.x, z: p.z })); return true; } catch { return false; }
   }
 
   function halaman(nama) {
