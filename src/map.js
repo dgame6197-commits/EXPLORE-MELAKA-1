@@ -1,6 +1,8 @@
 // Kawasan dipilih melalui pautan, contohnya ?kawasan=ayer-keroh (selatan, barat, utara, timur)
 const KAWASAN = {
-  bandaraya: { nama: 'Bandaraya Melaka', bbox: '2.1900,102.2440,2.1990,102.2540', pusat: { lat: 2.1944, lon: 102.2493 }, fail: 'melaka' },
+  bandaraya: { nama: 'Bandaraya Melaka', bbox: '2.1850,102.2440,2.2025,102.2540', pusat: { lat: 2.1944, lon: 102.2493 }, fail: 'melaka' },
+  peringgit: { nama: 'Peringgit', bbox: '2.2085,102.2435,2.2170,102.2550', pusat: { lat: 2.2128, lon: 102.2492 }, fail: 'peringgit' },
+  mitc: { nama: 'MITC Ayer Keroh', bbox: '2.2315,102.2770,2.2400,102.2860', pusat: { lat: 2.2357, lon: 102.2817 }, fail: 'mitc' },
   'ayer-keroh': { nama: 'Ayer Keroh', bbox: '2.2660,102.2904,2.2820,102.3064', pusat: { lat: 2.2739, lon: 102.2984 }, fail: 'ayer-keroh' }
 };
 const pilihan = new URLSearchParams(location.search).get('kawasan');
@@ -12,7 +14,7 @@ const SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'
 ];
-const KUNCI = BANDARAYA ? 'melaka-v1' : `melaka-v1-${ID}`;
+const KUNCI = BANDARAYA ? 'melaka-v2' : `melaka-v1-${ID}`;
 
 // Tukar latitud/longitud kepada meter dalam dunia 3D
 export function keMeter({ lat, lon }) {
