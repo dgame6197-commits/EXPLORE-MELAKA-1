@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { keMeter, BANDARAYA } from './map.js';
+import { keMeter, BANDARAYA, SEPARUH } from './map.js';
 
 export function buatMinimap(scene, elemen) {
   // rangkaian jalan untuk mencari laluan
@@ -63,7 +63,7 @@ export function buatMinimap(scene, elemen) {
     bar.style.display = besar ? 'flex' : 'none';
   };
   gaya();
-  const zum = f => lihat.r = THREE.MathUtils.clamp(lihat.r * f, 60, 1200);
+  const zum = f => lihat.r = THREE.MathUtils.clamp(lihat.r * f, 60, SEPARUH);
   butang('+', () => zum(0.7));
   butang('−', () => zum(1.4));
   butang('◎ Saya', () => Object.assign(lihat, { x: pemain.x, z: pemain.z }));
