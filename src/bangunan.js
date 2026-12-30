@@ -45,20 +45,21 @@ const genting = g => {
   for (let y = 0; y < 128; y += 32) g.fillRect(0, y, 128, 5);
 };
 
-function mesh(d, map) {
+function mesh(d, bahan) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(d.c, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(d.u, 2));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.85, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(g, bahan);
   m.castShadow = m.receiveShadow = true;
   return m;
 }
 
 function binaRumah(scene, elemen) {
   const baru = () => ({ p: [], c: [], u: [] });
-  const kaki = baru(), tingkat2 = baru(), atap = baru(), kotak = [], hias = [], o = new THREE.Object3D();
+  const petak = new Map(), kotak = [], o = new THREE.Object3D();
+  let kaki, tingkat2, atap, hias;
   const titik = (d, x, y, z, w, u, v) => { d.p.push(x, y, z); d.c.push(w.r, w.g, w.b); d.u.push(u, v); };
   const tambahHias = (x, y, z, sudut, l, t, p, warna) => {
     o.position.set(x, y, z); o.rotation.set(0, sudut, 0); o.scale.set(l, t, p); o.updateMatrix();
@@ -72,6 +73,9 @@ function binaRumah(scene, elemen) {
     const xs = t.map(p => p.x), zs = t.map(p => p.z);
     kotak.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]);
     if (e.diganti) return; // tempat terkenal dibina berasingan
+    const kunci = `${Math.floor(xs[0] / 400)},${Math.floor(zs[0] / 400)}`;
+    if (!petak.has(kunci)) petak.set(kunci, { kaki: baru(), tingkat2: baru(), atap: baru(), hias: [] });
+    ({ kaki, tingkat2, atap, hias } = petak.get(kunci));
     const tingkat = Math.min(3, parseInt(tag['building:levels']) || 2), h = tingkat * 3.3, asas = aras(xs[0], zs[0]);
     const warna = new THREE.Color(DINDING[n % DINDING.length]), kayu = KAYU[n % KAYU.length];
     const merah = new THREE.Color(BUMBUNG[n % BUMBUNG.length]);
@@ -114,11 +118,17 @@ function binaRumah(scene, elemen) {
     for (const f of THREE.ShapeUtils.triangulateShape(dalam.map(p => new THREE.Vector2(p.x, p.z)), []))
       for (const i of f) titik(atap, dalam[i].x, puncak, dalam[i].z, merah, dalam[i].x / 1.8, dalam[i].z / 1.8);
   });
-  scene.add(mesh(kaki, tekstur(bawah)), mesh(tingkat2, tekstur(atas)), mesh(atap, tekstur(genting)));
-  const butiran = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), hias.length);
-  const warnaH = new THREE.Color();
-  hias.forEach(([m, w], i) => { butiran.setMatrixAt(i, m); butiran.setColorAt(i, warnaH.set(w)); });
-  scene.add(butiran);
+  const petaBawah = tekstur(bawah), petaAtas = tekstur(atas), petaGenting = tekstur(genting);
+  const blok = new THREE.BoxGeometry(1, 1, 1), cat = new THREE.MeshStandardMaterial({ roughness: 0.85 }), warnaH = new THREE.Color();
+  const bahan = map => new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.85, side: THREE.DoubleSide });
+  const bahanBawah = bahan(petaBawah), bahanAtas = bahan(petaAtas), bahanAtap = bahan(petaGenting);
+  for (const k of petak.values()) {
+    scene.add(mesh(k.kaki, bahanBawah), mesh(k.tingkat2, bahanAtas), mesh(k.atap, bahanAtap));
+    const butiran = new THREE.InstancedMesh(blok, cat, k.hias.length);
+    k.hias.forEach(([m, w], i) => { butiran.setMatrixAt(i, m); butiran.setColorAt(i, warnaH.set(w)); });
+    butiran.computeBoundingSphere();
+    scene.add(butiran);
+  }
   return kotak;
 }
 
