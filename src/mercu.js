@@ -1,6 +1,6 @@
 // 12 mercu tanda tambahan (Stadthuys, Christ Church, menara jam, St. Paul dan Taming Sari sudah ada)
 import * as THREE from 'three';
-import { keMeter } from './map.js';
+import { keMeter, SEPARUH } from './map.js';
 import { LEBAR } from './city.js';
 import { aras } from './bukit.js';
 import { halangan } from './warisan.js';
@@ -210,7 +210,7 @@ export function binaMercu(scene, elemen) {
   };
   for (const [tajuk, lat, lon, l, d, corak, bina] of SENARAI) {
     let p = keMeter({ lat, lon });
-    if (Math.abs(p.x) > 1150 || Math.abs(p.z) > 1150) continue; // di luar kawasan ini
+    if (Math.abs(p.x) > SEPARUH - 50 || Math.abs(p.z) > SEPARUH - 50) continue; // di luar kawasan ini
     const calon = elemen.filter(e => e.tags?.building && e.geometry && e.geometry.length > 3 && !e.dibuang).map(e => {
       const t = (e.asal || e.geometry.map(keMeter)).slice(0, -1);
       const luas = Math.abs(t.reduce((s, a, i) => { const b = t[(i + 1) % t.length]; return s + a.x * b.z - b.x * a.z; }, 0)) / 2;
