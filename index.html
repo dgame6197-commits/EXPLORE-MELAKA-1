@@ -47,7 +47,7 @@ addEventListener('unhandledrejection', e => window.gagal(String(e.reason)));
 <p class="nota">Telefon: kayu bedik kiri untuk bergerak, seret skrin untuk pandang.<br>Komputer: WASD, Shift, E (kereta), seret tetikus.</p>
 </div>
 <script>
-document.querySelector(location.search.includes('ayer-keroh') ? 'a.kaw[href*=ayer]' : 'a.kaw[href="?"]')?.classList.add('pilih');
+document.querySelector(`a.kaw[href="${location.search || '?'}"]`)?.classList.add('pilih');
 const tunggu = setInterval(() => {
   const jalanKaki = [...document.querySelectorAll('button')].find(b => b.textContent === 'Jalan kaki');
   if (!jalanKaki) return;
