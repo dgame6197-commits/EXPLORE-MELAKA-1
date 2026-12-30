@@ -4,6 +4,40 @@ import { keMeter } from './map.js';
 import { LEBAR } from './city.js';
 
 let data = null;
+
+// lengkung licin dengan titik setiap lebih kurang 1 m
+export function licin(titik) {
+  if (titik.length < 3) return titik;
+  const c = new THREE.CatmullRomCurve3(titik.map(p => new THREE.Vector3(p.x, 0, p.z)), false, 'centripetal');
+  return c.getSpacedPoints(Math.ceil(c.getLength())).map(v => ({ x: v.x, z: v.z }));
+}
+// jalur berterusan: dua muka sisi dan permukaan atas
+export function pita(t, y0, y1, lebar) {
+  const pos = [], uv = [];
+  let jarak = 0;
+  const tepi = t.map((p, i) => {
+    const a = t[Math.max(0, i - 1)], b = t[Math.min(t.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    if (i) jarak += Math.hypot(p.x - t[i - 1].x, p.z - t[i - 1].z);
+    const nx = -(b.z - a.z) / d * lebar / 2, nz = (b.x - a.x) / d * lebar / 2;
+    return { kiri: [p.x + nx, p.z + nz], kanan: [p.x - nx, p.z - nz], u: jarak / 3 };
+  });
+  const muka = (A, ya, B, yb, a, b, va, vb) => {
+    for (const [q, y, e, v] of [[a[A], ya, a, va], [b[A], ya, b, va], [b[B], yb, b, vb], [a[A], ya, a, va], [b[B], yb, b, vb], [a[B], yb, a, vb]]) {
+      pos.push(q[0], y, q[1]); uv.push(e.u, v);
+    }
+  };
+  for (let i = 1; i < tepi.length; i++) {
+    const a = tepi[i - 1], b = tepi[i];
+    muka('kiri', y0, 'kiri', y1, a, b, 0, (y1 - y0) / 3);
+    muka('kanan', y0, 'kanan', y1, a, b, 0, (y1 - y0) / 3);
+    muka('kiri', y1, 'kanan', y1, a, b, 0, lebar / 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
 const jarakGaris = (p, a, b) => {
   const dx = b.u - a.u, dv = b.v - a.v;
   const f = THREE.MathUtils.clamp(((p.u - a.u) * dx + (p.v - a.v) * dv) / (dx * dx + dv * dv || 1), 0, 1);
@@ -133,7 +167,7 @@ export function binaBukit(scene, elemen, s, depan, alat) {
     const m = letak(scene, g, new THREE.MeshStandardMaterial({ color: warna, map, side: THREE.DoubleSide, roughness: 1 }), 0, 0, 0);
     m.castShadow = false;
   };
-  const rumput = [], N = 2;
+  const rumput = [], N = 1;
   const sudutPetak = (u, v) => {
     const w = dunia(u, v);
     return [w.x, Math.max(0.005, tinggiSetempat({ u, v }) - 0.02), w.z];
@@ -186,20 +220,27 @@ export function binaBukit(scene, elemen, s, depan, alat) {
       g.fillRect(x * 40 + (y % 2) * 20, y * 21 + 2, 37, 18);
     }
   });
-  const dinding = new THREE.MeshStandardMaterial({ map: batu, roughness: 1 });
+  const dinding = new THREE.MeshStandardMaterial({ map: batu, roughness: 1, side: THREE.DoubleSide });
+  const putihDua = new THREE.MeshStandardMaterial({ color: PUTIH, side: THREE.DoubleSide });
+  const lengkok = licin(depanLengkung.slice(0, -1).map(p => dunia(p.u, p.v)));
   const garisDepan = [];
-  for (let i = 1; i < depanLengkung.length - 1; i++) {
-    const p = dunia(depanLengkung[i - 1].u, depanLengkung[i - 1].v), q = dunia(depanLengkung[i].u, depanLengkung[i].v);
-    const lj = jarak(p, q), bil = Math.ceil(lj / 1.5), arahT = -Math.atan2(q.z - p.z, q.x - p.x);
-    for (let k = 0; k < bil; k++) {
-      const f = (k + 0.5) / bil, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f;
-      if (tepiJalan({ u: x, v: z }) < 0.3) continue;
-      const blok = letak(scene, kotak(lj / bil + 0.2, 3, 0.8), dinding, x, 1.5, z);
-      blok.rotation.y = arahT;
-      letak(scene, kotak(lj / bil + 0.2, 0.25, 1), PUTIH, x, 3.1, z).rotation.y = arahT;
-      if (i > 1) garisDepan.push({ x, z });
+  let larian = [];
+  const tutup = () => {
+    if (larian.length > 1) {
+      letak(scene, pita(larian, 0, 3, 0.8), dinding, 0, 0, 0);
+      letak(scene, pita(larian, 3, 3.25, 1.05), putihDua, 0, 0, 0);
     }
+    larian = [];
+  };
+  const mulaPapan = depanLengkung[1];
+  let lepas = false;
+  for (const q of lengkok) {
+    if (tepiJalan({ u: q.x, v: q.z }) < 0.3) { tutup(); continue; }
+    larian.push(q);
+    lepas ||= Math.hypot(q.x - mulaPapan.u, q.z - mulaPapan.v) < 1.5;
+    if (lepas) garisDepan.push(q);
   }
+  tutup();
   // tulisan mengikut lengkung: setiap keping membawa sebahagian perkataan
   const tulisan = tekstur('#fffdf5', null);
   const c = tulisan.image, g2 = c.getContext('2d');
@@ -207,7 +248,7 @@ export function binaBukit(scene, elemen, s, depan, alat) {
   g2.fillStyle = '#fffdf5'; g2.fillRect(0, 0, 1536, 128);
   g2.fillStyle = '#c41f1f'; g2.font = 'bold 76px Georgia'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
   g2.fillText('✿ SELAMAT DATANG BANDARAYA MELAKA ✿', 768, 68, 1500);
-  const n = Math.min(garisDepan.length - 1, 20), awal = Math.max(0, Math.floor((garisDepan.length - 1 - n) / 2));
+  const n = Math.min(garisDepan.length - 1, 32), awal = Math.max(0, Math.floor((garisDepan.length - 1 - n) / 2));
   const bahagian = garisDepan.slice(awal, awal + n + 1);
   const luar = bahagian.map((p, i) => {
     const a = bahagian[Math.max(0, i - 1)], b = bahagian[Math.min(n, i + 1)], d = jarak(a, b) || 1;
