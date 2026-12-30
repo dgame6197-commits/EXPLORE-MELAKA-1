@@ -1,7 +1,7 @@
 // Sungai rendah bertebing simen, jambatan rata, dan bangunan dianjak dari jalan
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { keMeter } from './map.js';
+import { keMeter, SEPARUH } from './map.js';
 import { LEBAR } from './city.js';
 import { licin, pita } from './bukit.js';
 
@@ -67,9 +67,10 @@ export function sediaPeta(elemen) {
 export function binaSungai(scene, tanah) {
   // lubang pada tanah mengikut bentuk sungai
   const c = document.createElement('canvas');
-  c.width = c.height = 2048;
-  const g = c.getContext('2d'), s = 2048 / 2400, X = p => (p.x + 1200) * s, Y = p => (p.z + 1200) * s;
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 2048, 2048);
+  const N = matchMedia('(pointer: coarse)').matches ? 2048 : 4096;
+  c.width = c.height = N;
+  const g = c.getContext('2d'), s = N / (SEPARUH * 2), X = p => (p.x + SEPARUH) * s, Y = p => (p.z + SEPARUH) * s;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, N, N);
   g.strokeStyle = g.fillStyle = '#000'; g.lineCap = 'round';
   for (const l of garis) { g.lineWidth = l.r * 2 * s; g.beginPath(); g.moveTo(X(l.a), Y(l.a)); g.lineTo(X(l.b), Y(l.b)); g.stroke(); }
   for (const t of kolam) { g.beginPath(); t.forEach(p => g.lineTo(X(p), Y(p))); g.fill(); }
@@ -84,8 +85,8 @@ export function binaSungai(scene, tanah) {
     o.position.set(x, y, z); o.rotation.y = sudut; o.updateMatrix();
     simen.push(b.toNonIndexed().applyMatrix4(o.matrix));
   };
-  const topeng = g.getImageData(0, 0, 2048, 2048).data, L = 3;
-  const air = (i, j) => topeng[(j * 2048 + i) * 4] < 128;
+  const topeng = g.getImageData(0, 0, N, N).data, L = 3;
+  const air = (i, j) => topeng[(j * N + i) * 4] < 128;
   const jiran = new Map(), titik = new Map();
   const sambung = (a, b) => {
     for (const [p, q] of [[a, b], [b, a]]) {
@@ -95,7 +96,7 @@ export function binaSungai(scene, tanah) {
       jiran.get(k).push(q.join());
     }
   };
-  for (let i = 0; i + L < 2048; i += L) for (let j = 0; j + L < 2048; j += L) {
+  for (let i = 0; i + L < N; i += L) for (let j = 0; j + L < N; j += L) {
     const a = air(i, j), b = air(i + L, j), c = air(i + L, j + L), d = air(i, j + L);
     const tepi = [];
     if (a !== b) tepi.push([i + L / 2, j]);
@@ -117,7 +118,7 @@ export function binaSungai(scene, tanah) {
     if (t.length > 2 && jiran.get(mula).includes(t[t.length - 1].join())) t.push(t[0]);
     for (let kali = 0; kali < 4; kali++) // licinkan
       t = t.map((p, n) => n === 0 || n === t.length - 1 ? p : [(t[n - 1][0] + 2 * p[0] + t[n + 1][0]) / 4, (t[n - 1][1] + 2 * p[1] + t[n + 1][1]) / 4]);
-    const w = t.filter((p, n) => n % 4 === 0 || n === t.length - 1).map(([x, y]) => ({ x: x / s - 1200, z: y / s - 1200 }));
+    const w = t.filter((p, n) => n % 4 === 0 || n === t.length - 1).map(([x, y]) => ({ x: x / s - SEPARUH, z: y / s - SEPARUH }));
     let larian = [];
     const tutup = () => {
       if (larian.length > 2) {
