@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { muatPeta, BANDARAYA, NAMA } from './map.js';
+import { muatPeta, BANDARAYA, NAMA, SEPARUH } from './map.js';
 import { binaBandar } from './city.js';
 import { binaBangunan } from './bangunan.js';
 import { buatPemain } from './player.js';
@@ -63,7 +63,7 @@ matahari.shadow.bias = -0.001;
 matahari.shadow.normalBias = 0.5;
 scene.add(matahari, matahari.target);
 
-const tanah = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x657f48, roughness: 1 }));
+const tanah = new THREE.Mesh(new THREE.PlaneGeometry(SEPARUH * 2, SEPARUH * 2), new THREE.MeshStandardMaterial({ color: 0x657f48, roughness: 1 }));
 tanah.rotation.x = -Math.PI / 2;
 tanah.position.y = -0.3;
 tanah.receiveShadow = true;
