@@ -1,6 +1,9 @@
 // Kawasan dipilih melalui pautan, contohnya ?kawasan=ayer-keroh (selatan, barat, utara, timur)
 const KAWASAN = {
   bandaraya: { nama: 'Bandaraya Melaka', bbox: '2.1850,102.2440,2.2025,102.2540', pusat: { lat: 2.1944, lon: 102.2493 }, fail: 'melaka' },
+  'hilir-selatan': { nama: 'Bandar Hilir Selatan', bbox: '2.1736,102.2391,2.1850,102.2528', pusat: { lat: 2.1793, lon: 102.2460 }, fail: 'hilir-selatan' },
+  'hilir-barat': { nama: 'Bandar Hilir Barat', bbox: '2.1850,102.2391,2.2025,102.2440', pusat: { lat: 2.1937, lon: 102.2416 }, fail: 'hilir-barat' },
+  'hilir-utara': { nama: 'Bandar Hilir Utara', bbox: '2.2025,102.2391,2.2086,102.2528', pusat: { lat: 2.2055, lon: 102.2460 }, fail: 'hilir-utara' },
   peringgit: { nama: 'Peringgit', bbox: '2.2085,102.2435,2.2170,102.2550', pusat: { lat: 2.2128, lon: 102.2492 }, fail: 'peringgit' },
   mitc: { nama: 'MITC Ayer Keroh', bbox: '2.2315,102.2770,2.2400,102.2860', pusat: { lat: 2.2357, lon: 102.2817 }, fail: 'mitc' },
   'ayer-keroh': { nama: 'Ayer Keroh', bbox: '2.2660,102.2904,2.2820,102.3064', pusat: { lat: 2.2739, lon: 102.2984 }, fail: 'ayer-keroh' }
