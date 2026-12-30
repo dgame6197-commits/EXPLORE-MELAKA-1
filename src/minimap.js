@@ -44,29 +44,66 @@ export function buatMinimap(scene, elemen) {
   const c = document.createElement('canvas');
   c.width = c.height = 600;
   document.body.appendChild(c);
-  const padam = document.createElement('button');
-  padam.textContent = 'Padam tujuan';
-  padam.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);padding:10px 14px;border:0;border-radius:8px;background:#7a2e22;color:#fff;font:600 14px system-ui;z-index:7;display:none';
-  document.body.appendChild(padam);
   let besar = false, pilihan = null, kunci = '', seterusnya = null, masa = 0, pemain = { x: 0, z: 0 };
+  const lihat = { x: 0, z: 0, r: 350 };
+  const bar = document.createElement('div');
+  bar.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:7;gap:6px;display:none;white-space:nowrap';
+  document.body.appendChild(bar);
+  const butang = (teks, buat) => {
+    const b = document.createElement('button');
+    b.textContent = teks;
+    b.style.cssText = 'padding:11px 14px;border:0;border-radius:8px;background:#7a2e22;color:#fff;font:700 15px system-ui';
+    b.onclick = () => { buat(); masa = 0; b.blur(); };
+    bar.appendChild(b);
+  };
   const gaya = () => {
     c.style.cssText = 'position:fixed;border:2px solid #fff8;background:#27402f;touch-action:none;' + (besar
-      ? 'left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,80vh);border-radius:12px;z-index:6'
+      ? 'left:50%;top:47%;transform:translate(-50%,-50%);width:min(94vw,80vh);border-radius:12px;z-index:6'
       : 'left:12px;top:58px;width:min(150px,28vh);border-radius:50%;z-index:4');
-    padam.style.display = besar ? 'block' : 'none';
+    bar.style.display = besar ? 'flex' : 'none';
   };
   gaya();
-  const pandangan = () => besar ? { x: 0, z: 0, r: 620 } : { x: pemain.x, z: pemain.z, r: 160 };
+  const zum = f => lihat.r = THREE.MathUtils.clamp(lihat.r * f, 60, 1200);
+  butang('+', () => zum(0.7));
+  butang('−', () => zum(1.4));
+  butang('◎ Saya', () => Object.assign(lihat, { x: pemain.x, z: pemain.z }));
+  butang('Buang pin', () => pilihan = null);
+  butang('✕', () => { besar = false; gaya(); });
+  const pandangan = () => besar ? lihat : { x: pemain.x, z: pemain.z, r: 160 };
+  const jari = new Map();
+  let gerak = 0;
   c.addEventListener('pointerdown', e => {
-    if (!besar) besar = true;
-    else {
-      const k = c.getBoundingClientRect(), v = pandangan();
-      pilihan = { x: v.x + ((e.clientX - k.left) / k.width * 2 - 1) * v.r, z: v.z + ((e.clientY - k.top) / k.height * 2 - 1) * v.r };
-      besar = false;
-    }
-    gaya(); masa = 0;
+    c.setPointerCapture(e.pointerId);
+    if (!jari.size) gerak = 0;
+    jari.set(e.pointerId, { x: e.clientX, y: e.clientY });
   });
-  padam.onclick = () => { pilihan = null; besar = false; gaya(); masa = 0; };
+  c.addEventListener('pointermove', e => {
+    const lama = jari.get(e.pointerId);
+    if (!lama || !besar) return;
+    const skala = 2 * lihat.r / c.getBoundingClientRect().width;
+    const lain = [...jari].find(([id]) => id !== e.pointerId)?.[1];
+    if (lain) { // cubit untuk zum
+      zum(Math.hypot(lama.x - lain.x, lama.y - lain.y) / (Math.hypot(e.clientX - lain.x, e.clientY - lain.y) || 1));
+      gerak = 99;
+    } else {
+      lihat.x -= (e.clientX - lama.x) * skala;
+      lihat.z -= (e.clientY - lama.y) * skala;
+      gerak += Math.abs(e.clientX - lama.x) + Math.abs(e.clientY - lama.y);
+    }
+    jari.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    masa = 0;
+  });
+  c.addEventListener('pointerup', e => {
+    if (!jari.delete(e.pointerId) || jari.size) return;
+    if (!besar) { besar = true; Object.assign(lihat, { x: pemain.x, z: pemain.z, r: 350 }); gaya(); }
+    else if (gerak < 10) { // ketik: letak pin
+      const k = c.getBoundingClientRect();
+      pilihan = { x: lihat.x + ((e.clientX - k.left) / k.width * 2 - 1) * lihat.r, z: lihat.z + ((e.clientY - k.top) / k.height * 2 - 1) * lihat.r };
+    }
+    masa = 0;
+  });
+  c.addEventListener('pointercancel', e => jari.delete(e.pointerId));
+  c.addEventListener('wheel', e => { e.preventDefault(); zum(e.deltaY > 0 ? 1.15 : 0.87); masa = 0; }, { passive: false });
 
   return function kemaskini(dt, p, camera, misi, tunjuk) {
     pemain = p;
@@ -74,7 +111,7 @@ export function buatMinimap(scene, elemen) {
     if (!tunjuk) { besar = false; gaya(); c.style.display = 'none'; return; }
     masa -= dt;
     if (masa > 0) return;
-    masa = 0.2;
+    masa = besar ? 0.05 : 0.2;
     if (pilihan && Math.hypot(pilihan.x - p.x, pilihan.z - p.z) < 12) pilihan = null;
     const tujuan = pilihan || misi;
     const baru = tujuan ? `${Math.round(tujuan.x / 5)},${Math.round(tujuan.z / 5)}` : '';
@@ -107,6 +144,11 @@ export function buatMinimap(scene, elemen) {
     };
     mercu.forEach(q => bulat(tepi(q), '#ffd36a', besar ? 9 : 16));
     if (tujuan) bulat(tepi(tujuan), '#00d5ff', besar ? 16 : 28);
+    if (pilihan) {
+      const q = tepi(pilihan);
+      g.font = `${besar ? 46 : 70}px sans-serif`; g.textAlign = 'center';
+      g.fillText('📍', q.x, q.y);
+    }
     const a = camera.getWorldDirection(new THREE.Vector3());
     g.save();
     g.translate(X(p), Y(p));
