@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { keMeter } from './map.js';
 import { LEBAR } from './city.js';
+import { licin, pita } from './bukit.js';
 
 const DALAM = 4;
-let garis = [], kolam = [], jalan = [];
+let garis = [], kolam = [], jalan = [], laluan = [];
 
 const dekat = (p, a, b) => {
   const dx = b.x - a.x, dz = b.z - a.z;
@@ -31,7 +32,8 @@ export function sediaPeta(elemen) {
     const tag = e.tags || {}, t = e.geometry.map(keMeter);
     if (tag.natural === 'water' && t.length > 3) kolam.push(t);
     else if (tag.waterway && !tag.tunnel) for (let i = 1; i < t.length; i++) garis.push({ a: t[i - 1], b: t[i], r: tag.waterway === 'river' ? 15 : 2 });
-    else if (tag.highway) for (let i = 1; i < t.length; i++) {
+    else if (tag.highway) laluan.push({ t, r: (LEBAR[tag.highway] || 6) / 2, kaki: /foot|path|steps|pedestrian/.test(tag.highway) });
+    if (tag.highway) for (let i = 1; i < t.length; i++) {
       const s = { a: t[i - 1], b: t[i], r: (LEBAR[tag.highway] || 6) / 2 };
       jalan.push(s);
       const n = Math.ceil(jauh(s.a, s.b) / 10) || 1;
@@ -80,7 +82,7 @@ export function binaSungai(scene, tanah) {
   const blok = (x, y, z, sudut, l, t, p) => {
     const b = new THREE.BoxGeometry(l, t, p);
     o.position.set(x, y, z); o.rotation.y = sudut; o.updateMatrix();
-    simen.push(b.applyMatrix4(o.matrix));
+    simen.push(b.toNonIndexed().applyMatrix4(o.matrix));
   };
   const topeng = g.getImageData(0, 0, 2048, 2048).data, L = 3;
   const air = (i, j) => topeng[(j * 2048 + i) * 4] < 128;
@@ -103,37 +105,60 @@ export function binaSungai(scene, tanah) {
     for (let k = 0; k + 1 < tepi.length; k += 2) sambung(tepi[k], tepi[k + 1]);
   }
   const siap = new Set();
+  const lintas = p => laluan.some(l => l.t.slice(1).some((b, i) => {
+    const a = l.t[i];
+    return jauh(p, dekat(p, a, b)) < l.r + 0.4 && diAir({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+  }));
   const rantai = [...jiran.keys()].sort((a, b) => jiran.get(a).length - jiran.get(b).length);
   for (const mula of rantai) {
     if (siap.has(mula)) continue;
     let t = [], k = mula;
     while (k) { siap.add(k); t.push(titik.get(k)); k = jiran.get(k).find(n => !siap.has(n)); }
     if (t.length > 2 && jiran.get(mula).includes(t[t.length - 1].join())) t.push(t[0]);
-    for (let kali = 0; kali < 3; kali++) // licinkan
-      t = t.flatMap((p, n) => n === 0 || n === t.length - 1 ? [p] : [[(t[n - 1][0] + 2 * p[0] + t[n + 1][0]) / 4, (t[n - 1][1] + 2 * p[1] + t[n + 1][1]) / 4]]);
-    const w = t.filter((p, n) => n % 3 === 0 || n === t.length - 1).map(([x, y]) => ({ x: x / s - 1200, z: y / s - 1200 }));
-    for (let n = 1; n < w.length; n++) {
-      const a = w[n - 1], b = w[n], l = jauh(a, b), p = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-      if (l < 0.1 || jalan.some(r => jauh(p, dekat(p, r.a, r.b)) < r.r + 0.3)) continue;
-      const sudut = -Math.atan2(b.z - a.z, b.x - a.x);
-      blok(p.x, -DALAM / 2, p.z, sudut, l + 0.3, DALAM, 0.8);
-      blok(p.x, 0.08, p.z, sudut, l + 0.3, 0.2, 1.4);
-      for (const y of [0.65, 1.05]) blok(p.x, y, p.z, sudut, l + 0.05, 0.08, 0.08);
-      blok(a.x, 0.65, a.z, sudut, 0.12, 0.95, 0.12);
+    for (let kali = 0; kali < 4; kali++) // licinkan
+      t = t.map((p, n) => n === 0 || n === t.length - 1 ? p : [(t[n - 1][0] + 2 * p[0] + t[n + 1][0]) / 4, (t[n - 1][1] + 2 * p[1] + t[n + 1][1]) / 4]);
+    const w = t.filter((p, n) => n % 4 === 0 || n === t.length - 1).map(([x, y]) => ({ x: x / s - 1200, z: y / s - 1200 }));
+    let larian = [];
+    const tutup = () => {
+      if (larian.length > 2) {
+        simen.push(pita(larian, -DALAM, 0, 0.8), pita(larian, -0.02, 0.18, 1.3), pita(larian, 0.62, 0.69, 0.07), pita(larian, 1, 1.07, 0.09));
+        for (let n = 0; n < larian.length; n += 2) blok(larian[n].x, 0.6, larian[n].z, 0, 0.12, 0.95, 0.12);
+      }
+      larian = [];
+    };
+    for (const p of licin(w)) lintas(p) ? tutup() : larian.push(p);
+    tutup();
+  }
+  // jambatan: lantai dan susur berterusan, sekali sahaja bagi setiap lintasan
+  const kenderaan = laluan.filter(l => !l.kaki);
+  const bertindih = p => kenderaan.some(l => l.t.slice(1).some((b, i) => jauh(p, dekat(p, l.t[i], b)) < l.r + 1));
+  for (const l of laluan) {
+    const sampel = [];
+    for (let i = 1; i < l.t.length; i++) {
+      const a = l.t[i - 1], b = l.t[i], n = Math.ceil(jauh(a, b)) || 1;
+      for (let k = 0; k < n; k++) sampel.push({ x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n });
+    }
+    sampel.push(l.t[l.t.length - 1]);
+    const basah = sampel.map(p => diAir(p) && !(l.kaki && bertindih(p)));
+    for (let i = 0; i < sampel.length; i++) {
+      if (!basah[i]) continue;
+      let j = i;
+      while (basah[j + 1]) j++;
+      const bahagian = sampel.slice(Math.max(0, i - 2), j + 3);
+      i = j;
+      if (bahagian.length < 6) continue;
+      simen.push(pita(bahagian, -0.55, -0.05, l.r * 2 + 0.5));
+      for (const sisi of [1, -1]) {
+        const susur = bahagian.map((p, n) => {
+          const a = bahagian[Math.max(0, n - 1)], b = bahagian[Math.min(bahagian.length - 1, n + 1)], d = jauh(a, b) || 1;
+          return { x: p.x - (b.z - a.z) / d * l.r * sisi, z: p.z + (b.x - a.x) / d * l.r * sisi };
+        });
+        simen.push(pita(susur, 0.95, 1.08, 0.16), pita(susur, -0.05, 0.14, 0.3));
+        for (let n = 0; n < susur.length; n += 3) blok(susur[n].x, 0.5, susur[n].z, 0, 0.18, 1, 0.18);
+      }
     }
   }
-  // lantai dan susur jambatan
-  for (const j of jalan) {
-    const l = jauh(j.a, j.b), n = Math.ceil(l / 3);
-    for (let k = 0; k < n; k++) {
-      const f = (k + 0.5) / n, p = { x: j.a.x + (j.b.x - j.a.x) * f, z: j.a.z + (j.b.z - j.a.z) * f };
-      if (!diAir(p)) continue;
-      const sudut = -Math.atan2(j.b.z - j.a.z, j.b.x - j.a.x), nx = -(j.b.z - j.a.z) / l * j.r, nz = (j.b.x - j.a.x) / l * j.r;
-      blok(p.x, -0.3, p.z, sudut, l / n + 0.2, 0.5, j.r * 2);
-      for (const sisi of [1, -1]) blok(p.x + nx * sisi, 0.85, p.z + nz * sisi, sudut, l / n + 0.1, 0.14, 0.14), blok(p.x + nx * sisi, 0.4, p.z + nz * sisi, sudut, 0.14, 0.9, 0.14);
-    }
-  }
-  const m = new THREE.Mesh(mergeGeometries(simen), new THREE.MeshStandardMaterial({ color: 0xaaa59b, roughness: 0.9 }));
+  const m = new THREE.Mesh(mergeGeometries(simen), new THREE.MeshStandardMaterial({ color: 0xaaa59b, roughness: 0.9, side: THREE.DoubleSide }));
   m.receiveShadow = true;
   scene.add(m);
   return binaBot(scene);
