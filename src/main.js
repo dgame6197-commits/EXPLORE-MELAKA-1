@@ -13,6 +13,7 @@ import { binaKesan } from './kesan.js';
 import { sediaPeta, binaSungai, gabung } from './sungai.js';
 import { binaMercu } from './mercu.js';
 import { binaPapan } from './papan.js';
+import { gayaGrafik } from './gaya.js';
 import { buatMenu, tetapan, keadaan } from './menu.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: tetapan.aa, powerPreference: 'high-performance' });
@@ -101,7 +102,7 @@ setInterval(() => {
 
 window.muat?.(30, 'Memuat turun peta…');
 muatPeta()
-  .then(async elemen => { window.muat?.(70, 'Membina bandar 3D…'); await new Promise(r => setTimeout(r, 50)); sediaPeta(elemen); binaMercu(scene, elemen); segmen = binaBandar(scene, elemen); warisan = BANDARAYA ? binaWarisan(scene, elemen) : null; const mula = scene.children.length; if (BANDARAYA) { binaDutchSquare(scene, elemen); binaLaksamana(scene, elemen); gabung(scene, mula); } binaBangunan(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); bot = binaSungai(scene, tanah); if (BANDARAYA) binaPapan(scene, elemen); if (tetapan.preset !== 'LOW') { scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(scene.background).texture; scene.environmentIntensity = 0.35; } binaKesan(scene, elemen, tetapan.preset); lukis = buatMenu({ renderer, scene, camera, matahari, pemain }); paparan.textContent = NAMA; window.muat?.(100, 'Siap'); })
+  .then(async elemen => { window.muat?.(70, 'Membina bandar 3D…'); await new Promise(r => setTimeout(r, 50)); sediaPeta(elemen); binaMercu(scene, elemen); segmen = binaBandar(scene, elemen); warisan = BANDARAYA ? binaWarisan(scene, elemen) : null; const mula = scene.children.length; if (BANDARAYA) { binaDutchSquare(scene, elemen); binaLaksamana(scene, elemen); gabung(scene, mula); } binaBangunan(scene, elemen); pemain = buatPemain(scene, elemen, camera, renderer.domElement, controls); misi = buatMisi(scene, elemen); mini = buatMinimap(scene, elemen); bot = binaSungai(scene, tanah); if (BANDARAYA) binaPapan(scene, elemen); if (tetapan.preset !== 'LOW') { scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(scene.background).texture; scene.environmentIntensity = 0.35; } binaKesan(scene, elemen, tetapan.preset); gayaGrafik(scene, elemen); lukis = buatMenu({ renderer, scene, camera, matahari, pemain }); paparan.textContent = NAMA; window.muat?.(100, 'Siap'); })
   .catch(e => { window.gagal?.(e.message); paparan.textContent = `${e.message}. Tunggu seminit, kemudian muat semula halaman.`; });
 
 addEventListener('resize', () => {
